@@ -277,13 +277,15 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
     if (!tv) DisposableEffect(fullscreen) {
         val activity = context as? Activity
         val bars = activity?.let { WindowCompat.getInsetsController(it.window, view) }
-        if (fullscreen) {
+        // Copy the value: onDispose runs after `fullscreen` has already changed.
+        val entered = fullscreen
+        if (entered) {
             activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             bars?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             bars?.hide(WindowInsetsCompat.Type.systemBars())
         }
         onDispose {
-            if (fullscreen) {
+            if (entered) {
                 activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                 bars?.show(WindowInsetsCompat.Type.systemBars())
             }
