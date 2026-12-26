@@ -6,6 +6,7 @@ import android.content.pm.ActivityInfo
 import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
@@ -353,7 +354,18 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
                         style = MaterialTheme.typography.bodyMedium)
                 }
                 val followed = Store.followed.any { it.id == show.id }
-                Pill(if (followed) t("★ Followed", "★ 已追") else t("☆ Follow", "☆ 追剧")) { Store.toggleFollow(show) }
+                IconPill(if (followed) R.drawable.ic_library else R.drawable.ic_star_outline,
+                    if (followed) t("Unfollow", "取消追剧") else t("Follow", "追剧"),
+                    tint = if (followed) Tangerine else Color.White) {
+                    Store.toggleFollow(show)
+                    Toast.makeText(context, if (followed) t("Unfollowed", "已取消追剧") else t("Followed", "已追剧"),
+                        Toast.LENGTH_SHORT).show()
+                }
+                if (!tv) IconPill(R.drawable.ic_cast, t("Send to TV", "投到电视"), Modifier.padding(start = 8.dp)) {
+                    player.pause()
+                    save()
+                    sheet = Sheet.SEND
+                }
             }
             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color(0x99000000))
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
@@ -371,25 +383,26 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
                         enabled = duration > 0,
                     )
                 }
-                @kotlin.OptIn(ExperimentalLayoutApi::class)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    IconPill(R.drawable.ic_previous, t("Previous episode", "上一集")) { go(page - 1) }
-                    IconPill(if (playing) R.drawable.ic_pause else R.drawable.ic_play,
-                        if (playing) t("Pause", "暂停") else t("Play", "播放"), Modifier.focusRequester(playFocus)) { toggle() }
-                    IconPill(R.drawable.ic_next, t("Next episode", "下一集")) { go(page + 1) }
-                    Pill(t("Episodes", "选集")) { sheet = Sheet.EPISODES }
+                // Episodes on the left, playback in the middle, full screen (comments on TV) on the right.
+                Box(Modifier.fillMaxWidth()) {
+                    IconPill(R.drawable.ic_list, t("Episodes", "选集"), Modifier.align(Alignment.CenterStart)) {
+                        sheet = Sheet.EPISODES
+                    }
+                    Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        IconPill(R.drawable.ic_previous, t("Previous episode", "上一集")) { go(page - 1) }
+                        IconPill(if (playing) R.drawable.ic_pause else R.drawable.ic_play,
+                            if (playing) t("Pause", "暂停") else t("Play", "播放"), Modifier.focusRequester(playFocus)) { toggle() }
+                        IconPill(R.drawable.ic_next, t("Next episode", "下一集")) { go(page + 1) }
+                    }
                     // On TV this saves a trip out of the player to Settings.
-                    if (tv) Pill(if (Store.danmaku) t("Comments: On", "滚动评论：开") else t("Comments: Off", "滚动评论：关")) {
+                    if (tv) Pill(if (Store.danmaku) t("Comments: On", "滚动评论：开") else t("Comments: Off", "滚动评论：关"),
+                        Modifier.align(Alignment.CenterEnd)) {
                         Store.danmaku = !Store.danmaku
                     }
-                    if (!tv) IconPill(if (fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen,
-                        if (fullscreen) t("Exit full screen", "退出全屏") else t("Rotate to full screen", "横屏全屏")) {
+                    else IconPill(if (fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen,
+                        if (fullscreen) t("Exit full screen", "退出全屏") else t("Rotate to full screen", "横屏全屏"),
+                        Modifier.align(Alignment.CenterEnd)) {
                         fullscreen = !fullscreen
-                    }
-                    if (!tv) IconPill(R.drawable.ic_cast, t("Send to TV", "投到电视")) {
-                        player.pause()
-                        save()
-                        sheet = Sheet.SEND
                     }
                 }
             }

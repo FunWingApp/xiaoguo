@@ -59,9 +59,9 @@ fun Pill(label: String, modifier: Modifier = Modifier, selected: Boolean = false
 }
 
 @Composable
-fun IconPill(icon: Int, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun IconPill(icon: Int, label: String, modifier: Modifier = Modifier, tint: Color = Color.White, onClick: () -> Unit) {
     Box(modifier.size(ControlSize).focusClick(onClick).background(Color(0xCC24332F)), contentAlignment = Alignment.Center) {
-        Icon(painterResource(icon), contentDescription = label, tint = Color.White, modifier = Modifier.size(24.dp))
+        Icon(painterResource(icon), contentDescription = label, tint = tint, modifier = Modifier.size(24.dp))
     }
 }
 
