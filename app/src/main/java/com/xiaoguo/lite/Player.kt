@@ -289,6 +289,7 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
             if (entered) {
                 activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                 bars?.show(WindowInsetsCompat.Type.systemBars())
+                view.requestApplyInsets()
             }
         }
     }
@@ -308,8 +309,8 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
                 if (controls) return@onPreviewKeyEvent false
                 when (native.keyCode) {
                     KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> controls = true
-                    KeyEvent.KEYCODE_DPAD_LEFT -> seekBy(-10_000)
-                    KeyEvent.KEYCODE_DPAD_RIGHT -> seekBy(10_000)
+                    KeyEvent.KEYCODE_DPAD_LEFT -> seekBy(-5_000)
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> seekBy(5_000)
                     KeyEvent.KEYCODE_DPAD_UP -> go(page - 1)
                     KeyEvent.KEYCODE_DPAD_DOWN -> go(page + 1)
                     else -> return@onPreviewKeyEvent false
@@ -344,6 +345,7 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
         if (controls) {
             // A portrait phone is too narrow for the title between the buttons, so it gets its own line.
             val wide = tv || fullscreen
+            val edges = if (wide) WindowInsets.safeDrawing else steadyInsets()
             val heading: @Composable (Modifier) -> Unit = { modifier ->
                 Column(modifier) {
                     Text(show.title, color = Color.White, style = MaterialTheme.typography.titleMedium)
@@ -352,11 +354,14 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
                 }
             }
             Column(Modifier.align(Alignment.TopStart).fillMaxWidth().background(Color(0x99000000))
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                .windowInsetsPadding(edges.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
                 .padding(marginX, marginY)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (!tv) IconPill(R.drawable.ic_back, t("Back", "返回")) {
                     if (fullscreen) fullscreen = false else onClose()
+                }
+                IconPill(R.drawable.ic_list, t("Episodes", "选集"), Modifier.padding(start = if (tv) 0.dp else 8.dp)) {
+                    sheet = Sheet.EPISODES
                 }
                 if (wide) heading(Modifier.weight(1f).padding(horizontal = 12.dp))
                 else Spacer(Modifier.weight(1f))
@@ -377,9 +382,20 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
             if (!wide) heading(Modifier.padding(top = 8.dp))
             }
             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color(0x99000000))
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                .windowInsetsPadding(edges.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
                 .padding(marginX, marginY)) {
-                Text("${clock(position)} / ${clock(duration)}", color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${clock(position)} / ${clock(duration)}", Modifier.weight(1f), color = Color.White,
+                        style = MaterialTheme.typography.bodyMedium)
+                    // On TV this saves a trip out of the player to Settings.
+                    if (tv) Pill(if (Store.danmaku) t("Comments: On", "滚动评论：开") else t("Comments: Off", "滚动评论：关")) {
+                        Store.danmaku = !Store.danmaku
+                    }
+                    else IconPill(if (fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen,
+                        if (fullscreen) t("Exit full screen", "退出全屏") else t("Rotate to full screen", "横屏全屏")) {
+                        fullscreen = !fullscreen
+                    }
+                }
                 if (tv) LinearProgressIndicator(
                     progress = { if (duration > 0) position / duration.toFloat() else 0f },
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -392,27 +408,15 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
                         enabled = duration > 0,
                     )
                 }
-                // Episodes on the left, playback in the middle, full screen (comments on TV) on the right.
-                Box(Modifier.fillMaxWidth()) {
-                    IconPill(R.drawable.ic_list, t("Episodes", "选集"), Modifier.align(Alignment.CenterStart)) {
-                        sheet = Sheet.EPISODES
-                    }
-                    Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        IconPill(R.drawable.ic_previous, t("Previous episode", "上一集")) { go(page - 1) }
-                        IconPill(if (playing) R.drawable.ic_pause else R.drawable.ic_play,
-                            if (playing) t("Pause", "暂停") else t("Play", "播放"), Modifier.focusRequester(playFocus)) { toggle() }
-                        IconPill(R.drawable.ic_next, t("Next episode", "下一集")) { go(page + 1) }
-                    }
-                    // On TV this saves a trip out of the player to Settings.
-                    if (tv) Pill(if (Store.danmaku) t("Comments: On", "滚动评论：开") else t("Comments: Off", "滚动评论：关"),
-                        Modifier.align(Alignment.CenterEnd)) {
-                        Store.danmaku = !Store.danmaku
-                    }
-                    else IconPill(if (fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen,
-                        if (fullscreen) t("Exit full screen", "退出全屏") else t("Rotate to full screen", "横屏全屏"),
-                        Modifier.align(Alignment.CenterEnd)) {
-                        fullscreen = !fullscreen
-                    }
+                Row(Modifier.align(Alignment.CenterHorizontally), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    IconPill(R.drawable.ic_previous, t("Previous episode", "上一集"),
+                        tint = if (page > 0) Color.White else Color.Gray) { go(page - 1) }
+                    IconPill(R.drawable.ic_replay_5, t("Back 5 seconds", "后退 5 秒")) { seekBy(-5_000); touched++ }
+                    IconPill(if (playing) R.drawable.ic_pause else R.drawable.ic_play,
+                        if (playing) t("Pause", "暂停") else t("Play", "播放"), Modifier.focusRequester(playFocus)) { toggle() }
+                    IconPill(R.drawable.ic_forward_5, t("Forward 5 seconds", "前进 5 秒")) { seekBy(5_000); touched++ }
+                    IconPill(R.drawable.ic_next, t("Next episode", "下一集"),
+                        tint = if (page < episodes.lastIndex) Color.White else Color.Gray) { go(page + 1) }
                 }
             }
         }

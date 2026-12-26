@@ -10,7 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
@@ -42,7 +42,7 @@ class MainActivity : ComponentActivity() {
                 // key(): a show sent from the phone replaces whatever is playing.
                 if (watch != null) key(session.serial) { PlayerScreen(watch, tv) { session.watch = null } }
                 else saved.SaveableStateProvider("home") {
-                    Box(Modifier.safeDrawingPadding()) {
+                    Box(Modifier.windowInsetsPadding(steadyInsets())) {
                         if (tv) TvApp(session.browser, session::play) else PhoneApp(session.browser, session::play)
                     }
                 }

@@ -33,6 +33,14 @@ val PhoneMargin = 20.dp
 val TvMarginX = 48.dp
 val TvMarginY = 32.dp
 
+/**
+ * Screen edges to keep clear outside full screen. The system bars are counted even while Android
+ * still reports them as hidden, as can happen right after leaving full screen.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun steadyInsets(): WindowInsets = WindowInsets.safeDrawing.union(WindowInsets.systemBarsIgnoringVisibility)
+
 @Composable
 fun LiteTheme(content: @Composable () -> Unit) = MaterialTheme(
     colorScheme = darkColorScheme(primary = Tangerine, onPrimary = Ink, secondaryContainer = Color(0xFF4A3614),
