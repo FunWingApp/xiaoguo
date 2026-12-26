@@ -342,17 +342,24 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
         error?.let { Box(Modifier.align(Alignment.Center)) { Message(it) { attempt++ } } }
 
         if (controls) {
-            Row(Modifier.align(Alignment.TopStart).fillMaxWidth().background(Color(0x99000000))
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                .padding(marginX, marginY), verticalAlignment = Alignment.CenterVertically) {
-                if (!tv) IconPill(R.drawable.ic_back, t("Back", "返回")) {
-                    if (fullscreen) fullscreen = false else onClose()
-                }
-                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            // A portrait phone is too narrow for the title between the buttons, so it gets its own line.
+            val wide = tv || fullscreen
+            val heading: @Composable (Modifier) -> Unit = { modifier ->
+                Column(modifier) {
                     Text(show.title, color = Color.White, style = MaterialTheme.typography.titleMedium)
                     Text(t("Episode ${page + 1} of ${episodes.size}", "第 ${page + 1} / ${episodes.size} 集"), color = Color.LightGray,
                         style = MaterialTheme.typography.bodyMedium)
                 }
+            }
+            Column(Modifier.align(Alignment.TopStart).fillMaxWidth().background(Color(0x99000000))
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                .padding(marginX, marginY)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (!tv) IconPill(R.drawable.ic_back, t("Back", "返回")) {
+                    if (fullscreen) fullscreen = false else onClose()
+                }
+                if (wide) heading(Modifier.weight(1f).padding(horizontal = 12.dp))
+                else Spacer(Modifier.weight(1f))
                 val followed = Store.followed.any { it.id == show.id }
                 IconPill(if (followed) R.drawable.ic_library else R.drawable.ic_star_outline,
                     if (followed) t("Unfollow", "取消追剧") else t("Follow", "追剧"),
@@ -366,6 +373,8 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
                     save()
                     sheet = Sheet.SEND
                 }
+            }
+            if (!wide) heading(Modifier.padding(top = 8.dp))
             }
             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color(0x99000000))
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
@@ -445,8 +454,8 @@ private fun SendList(watch: Watch, onDone: () -> Unit) {
     DisposableEffect(finder) { finder.start(); onDispose { finder.stop() } }
     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(t("Send to TV", "投到电视"), style = MaterialTheme.typography.titleLarge)
-        if (devices.isEmpty()) Text(t("Open XiaoGuo on the TV. Both devices need the same Wi-Fi.",
-            "请在电视上打开小果，并连接同一个 Wi-Fi。"))
+        if (devices.isEmpty()) Text(t("Open XiaoGuo on the TV.\nBoth devices need the same Wi-Fi.",
+            "请在电视上打开小果，\n并连接同一个 Wi-Fi。"))
         devices.forEach { tv ->
             Pill(tv.serviceName, Modifier.fillMaxWidth()) {
                 status = t("Sending…", "发送中…")
