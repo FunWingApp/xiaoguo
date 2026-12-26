@@ -95,7 +95,9 @@ object Catalog {
     }
 
     suspend fun episodes(showId: String): List<Episode> = runInterruptible(Dispatchers.IO) {
+        val started = System.currentTimeMillis()
         val result = Client.getEpisodes(showId)
+        android.util.Log.i("XGPlay", "episode list: ${System.currentTimeMillis() - started} ms")
         val meta = Json.optObj(result["meta"]) ?: emptyMap<String, Any>()
         val album = Json.optInt(meta["content_type"], 0) == 1003
         Json.optArr(result["episodes"]).mapNotNull { raw ->
@@ -114,14 +116,19 @@ object Catalog {
             val video = runInterruptible(Dispatchers.IO) {
                 Stream.cachedPath(episode.id, "")?.let { return@runInterruptible PreparedVideo(episode.id, it) }
                 var opening = true
+                val started = System.currentTimeMillis()
                 val listener = object : Stream.Progress {
                     override fun update(stage: String, done: Long, total: Long) = Unit
                     override fun isCancelled(): Boolean = Thread.currentThread().isInterrupted || (opening && !context.isActive)
                 }
                 val track = if (episode.albumId.isEmpty()) AppSource.fetch(episode.id, "", showId)
                     else AppSource.fetchAlbumChild(episode.id, "", episode.albumId)
+                val resolved = System.currentTimeMillis()
+                android.util.Log.i("XGPlay", "address: ${resolved - started} ms")
                 try {
                     session = ProgressiveMedia.open(track, listener)
+                    android.util.Log.i("XGPlay", "open file: ${System.currentTimeMillis() - resolved} ms, "
+                        + "${(session?.downloadedBytes() ?: 0) / 1024} KB")
                     opening = false
                     PreparedVideo(episode.id, "", session = session)
                 } catch (_: ProgressiveMedia.UnsupportedException) {

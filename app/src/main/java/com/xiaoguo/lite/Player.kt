@@ -3,6 +3,8 @@ package com.xiaoguo.lite
 
 import android.app.Activity
 import android.content.pm.ActivityInfo
+import android.os.SystemClock
+import android.util.Log
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
@@ -42,10 +44,15 @@ import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import kotlin.concurrent.thread
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -72,6 +79,60 @@ fun PlayerScreen(start: Watch, tv: Boolean, onClose: () -> Unit) {
 
 private enum class Sheet { EPISODES, SEND }
 
+/**
+ * Opens the next episode ahead of time. It keeps going if the person swipes before it is done,
+ * so the player can wait for the rest instead of starting over. Used from the main thread only.
+ */
+private class NextEpisode(private val scope: CoroutineScope) {
+    private var page = -1
+    private var job: Deferred<PreparedVideo?>? = null
+    private var readyAt = 0L
+
+    // The video address is signed and expires, so an old one is not worth trying.
+    fun has(target: Int) = job != null && page == target &&
+        (job?.isCompleted != true || SystemClock.elapsedRealtime() - readyAt < 5 * 60_000)
+
+    fun start(target: Int, load: suspend () -> PreparedVideo) {
+        if (has(target)) return
+        close()
+        page = target
+        job = scope.async {
+            try { load().also { readyAt = SystemClock.elapsedRealtime() } }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                Log.i("XGPlay", "preload failed; it will load normally")
+                null
+            }
+        }
+    }
+
+    /** Hands the video over, waiting if it is still opening; the caller then closes its session. */
+    suspend fun take(target: Int): PreparedVideo? {
+        if (!has(target)) return null
+        val taken = job ?: return null
+        job = null
+        try { return taken.await() }
+        catch (e: CancellationException) {
+            discard(taken)
+            throw e
+        }
+    }
+
+    fun close() {
+        job?.let(::discard)
+        job = null
+    }
+
+    @kotlin.OptIn(ExperimentalCoroutinesApi::class)
+    private fun discard(old: Deferred<PreparedVideo?>) {
+        old.cancel()
+        // Runs at once if it had already finished, and then there is a session to close.
+        old.invokeOnCompletion { failure ->
+            if (failure == null) old.getCompleted()?.session?.let { session -> thread { session.close() } }
+        }
+    }
+}
+
 @OptIn(UnstableApi::class)
 @Composable
 private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose: () -> Unit) {
@@ -82,7 +143,11 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
     val pager = rememberPagerState(initialPage = first) { episodes.size }
     val page = pager.settledPage
     val player = remember {
-        ExoPlayer.Builder(context).setHandleAudioBecomingNoisy(true).setAudioAttributes(
+        // Start after half a second is buffered; keep the usual amount buffered while playing.
+        val loadControl = DefaultLoadControl.Builder().setBufferDurationsMs(
+            DefaultLoadControl.DEFAULT_MIN_BUFFER_MS, DefaultLoadControl.DEFAULT_MAX_BUFFER_MS, 500, 1500,
+        ).build()
+        ExoPlayer.Builder(context).setLoadControl(loadControl).setHandleAudioBecomingNoisy(true).setAudioAttributes(
             AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true,
         ).build()
     }
@@ -97,6 +162,8 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
     var controls by remember { mutableStateOf(true) }
     var touched by remember { mutableIntStateOf(0) }
     var sheet by remember { mutableStateOf<Sheet?>(null) }
+    val upcoming = remember { NextEpisode(scope) }
+    var requestedAt by remember { mutableLongStateOf(0) }
     var fullscreen by remember { mutableStateOf(false) }
     val rootFocus = remember { FocusRequester() }
     val playFocus = remember { FocusRequester() }
@@ -119,6 +186,9 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
                 buffering = state == Player.STATE_BUFFERING || state == Player.STATE_IDLE
                 if (state == Player.STATE_ENDED && loaded == currentPage) go(currentPage + 1)
             }
+            override fun onRenderedFirstFrame() {
+                Log.i("XGPlay", "first picture: ${SystemClock.elapsedRealtime() - requestedAt} ms")
+            }
             override fun onPlayWhenReadyChanged(ready: Boolean, reason: Int) { playing = ready }
             override fun onPlayerError(e: PlaybackException) {
                 resumeAt = currentPage to player.currentPosition
@@ -137,10 +207,15 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
         buffering = true
         position = 0
         duration = 0
+        requestedAt = SystemClock.elapsedRealtime()
         var video: PreparedVideo? = null
         var handle: VideoSourceHandle? = null
         try {
-            video = Catalog.prepare(episodes[page], show.id)
+            // Taken only once, so a retry after a failure asks for a fresh address.
+            val ready = upcoming.take(page)
+            Log.i("XGPlay", "episode ${page + 1}: " + if (ready != null)
+                "preloaded, waited ${SystemClock.elapsedRealtime() - requestedAt} ms" else "loading")
+            video = ready ?: Catalog.prepare(episodes[page], show.id)
             handle = videoSourceHandleFor(video)
             player.setMediaSource(handle.mediaSource)
             if (resumeAt.first == page) player.seekTo(resumeAt.second)
@@ -168,6 +243,15 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
             }
             video?.session?.let { session -> thread { session.close() } }
         }
+    }
+
+    // Once this episode is running, open the next one so that it can start without the wait.
+    DisposableEffect(upcoming) { onDispose { upcoming.close() } }
+    LaunchedEffect(loaded) {
+        val next = loaded + 1
+        if (loaded < 0 || next !in episodes.indices) return@LaunchedEffect
+        delay(1000)
+        upcoming.start(next) { Catalog.prepare(episodes[next], show.id) }
     }
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
