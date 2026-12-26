@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "HongguoAndroid"
+rootProject.name = "XiaoGuoLite"
 include(":app")
