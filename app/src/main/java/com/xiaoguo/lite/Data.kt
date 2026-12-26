@@ -133,21 +133,15 @@ object Store {
     private lateinit var prefs: SharedPreferences
     var followed by mutableStateOf<List<Show>>(emptyList()); private set
     var history by mutableStateOf<List<Watch>>(emptyList()); private set
-    private var autoNextState by mutableStateOf(true)
-    private var speedState by mutableStateOf(1f)
+    private var danmakuState by mutableStateOf(true)
 
-    var autoNext: Boolean
-        get() = autoNextState
-        set(value) { autoNextState = value; prefs.edit().putBoolean("auto_next", value).apply() }
-    var speed: Float
-        get() = speedState
-        set(value) { speedState = value; prefs.edit().putFloat("speed", value).apply() }
-    val speeds = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
+    var danmaku: Boolean
+        get() = danmakuState
+        set(value) { danmakuState = value; prefs.edit().putBoolean("danmaku", value).apply() }
 
     fun init(context: Context) {
         prefs = context.getSharedPreferences("lite", Context.MODE_PRIVATE)
-        autoNextState = prefs.getBoolean("auto_next", true)
-        speedState = prefs.getFloat("speed", 1f)
+        danmakuState = prefs.getBoolean("danmaku", true)
         followed = read("followed").map { it.first }
         history = read("history").map { (show, json) -> Watch(show, json.optInt("ep"), json.optLong("pos")) }
     }
@@ -163,8 +157,6 @@ object Store {
     }
 
     fun resume(show: Show): Watch = history.firstOrNull { it.show.id == show.id }?.copy(show = show) ?: Watch(show)
-
-    fun clearHistory() { history = emptyList(); write("history", emptyList()) }
 
     fun json(show: Show): JSONObject = JSONObject().put("id", show.id).put("title", show.title)
         .put("cover", show.cover).put("count", show.count)

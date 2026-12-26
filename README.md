@@ -10,7 +10,7 @@ Install `app/build/outputs/apk/release/app-release.apk` on the phone and on the 
 ## What it does
 - Phone: Popular (All / Live action / Animation / AI), Search, Library, Settings.
 - TV: Watch (continue watching + Popular), Library, Settings. No search.
-- Player: swipe (TV: up/down) between episodes, auto-play next, speed, episode grid; comments on phone (read-only).
+- Player: swipe (TV: up/down) between episodes, auto-play next, episode grid, danmaku (on/off in Settings).
 - Send to TV: open the app on the TV, then tap "Send to TV" in the phone player. Same Wi-Fi.
   There is no pairing code, so anyone on that Wi-Fi can send a show while the TV app is open.
 - History and follows are stored per device and are not synchronised.

@@ -14,6 +14,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 
@@ -42,6 +43,13 @@ fun Pill(label: String, modifier: Modifier = Modifier, selected: Boolean = false
     Box(modifier.focusClick(onClick).background(if (selected) Tangerine else Color(0xCC24332F)).padding(14.dp, 10.dp),
         contentAlignment = Alignment.Center) {
         Text(label, color = if (selected) Ink else Color.White, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
+fun IconPill(icon: Int, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(modifier.focusClick(onClick).background(Color(0xCC24332F)).padding(14.dp, 10.dp), contentAlignment = Alignment.Center) {
+        Icon(painterResource(icon), contentDescription = label, tint = Color.White, modifier = Modifier.size(24.dp))
     }
 }
 

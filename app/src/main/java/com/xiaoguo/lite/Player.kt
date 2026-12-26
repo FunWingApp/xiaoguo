@@ -64,7 +64,7 @@ fun PlayerScreen(start: Watch, tv: Boolean, onClose: () -> Unit) {
     }
 }
 
-private enum class Sheet { EPISODES, COMMENTS, SEND }
+private enum class Sheet { EPISODES, SEND }
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -110,7 +110,7 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 buffering = state == Player.STATE_BUFFERING || state == Player.STATE_IDLE
-                if (state == Player.STATE_ENDED && Store.autoNext && loaded == currentPage) go(currentPage + 1)
+                if (state == Player.STATE_ENDED && loaded == currentPage) go(currentPage + 1)
             }
             override fun onPlayWhenReadyChanged(ready: Boolean, reason: Int) { playing = ready }
             override fun onPlayerError(e: PlaybackException) {
@@ -138,7 +138,6 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
             player.setMediaSource(handle.mediaSource)
             if (resumeAt.first == page) player.seekTo(resumeAt.second)
             resumeAt = -1 to 0L
-            player.setPlaybackSpeed(Store.speed)
             player.prepare()
             player.play()
             loaded = page
@@ -222,6 +221,9 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
                 ) else Text(t("Episode ${index + 1}", "第 ${index + 1} 集"), color = Color.Gray)
             }
         }
+        if (Store.danmaku && loaded >= 0 && loaded == page) {
+            DanmakuLayer(player, show.id, episodes[loaded].id, Modifier.fillMaxSize())
+        }
         if (buffering && error == null) CircularProgressIndicator(Modifier.align(Alignment.Center))
         error?.let { Box(Modifier.align(Alignment.Center)) { Message(it) { attempt++ } } }
 
@@ -253,20 +255,15 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
                 }
                 @kotlin.OptIn(ExperimentalLayoutApi::class)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Pill(if (playing) t("Pause", "暂停") else t("Play", "播放"), Modifier.focusRequester(playFocus)) { toggle() }
-                    if (tv) {
-                        Pill(t("Previous", "上一集")) { go(page - 1) }
-                        Pill(t("Next", "下一集")) { go(page + 1) }
-                    }
-                    Pill("${Store.speed}×") {
-                        Store.speed = Store.speeds[(Store.speeds.indexOf(Store.speed) + 1) % Store.speeds.size]
-                        player.setPlaybackSpeed(Store.speed)
-                        touched++
-                    }
+                    IconPill(R.drawable.ic_previous, t("Previous episode", "上一集")) { go(page - 1) }
+                    IconPill(if (playing) R.drawable.ic_pause else R.drawable.ic_play,
+                        if (playing) t("Pause", "暂停") else t("Play", "播放"), Modifier.focusRequester(playFocus)) { toggle() }
+                    IconPill(R.drawable.ic_next, t("Next episode", "下一集")) { go(page + 1) }
                     Pill(t("Episodes", "选集")) { sheet = Sheet.EPISODES }
-                    if (!tv) {
-                        Pill(t("Comments", "评论")) { sheet = Sheet.COMMENTS }
-                        Pill(t("Send to TV", "投到电视")) { save(); sheet = Sheet.SEND }
+                    if (!tv) IconPill(R.drawable.ic_cast, t("Send to TV", "投到电视")) {
+                        player.pause()
+                        save()
+                        sheet = Sheet.SEND
                     }
                 }
             }
@@ -289,10 +286,7 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
                             if (tv && index == page) LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
                         }
                     }
-                    Sheet.COMMENTS -> CommentList(show.id, episodes[page].id)
-                    Sheet.SEND -> SendList(Watch(show, page, player.currentPosition)) { sent ->
-                        if (sent) player.pause()
-                    }
+                    Sheet.SEND -> SendList(Watch(show, page, player.currentPosition)) { sheet = null }
                 }
             }
         }
@@ -300,47 +294,13 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
 }
 
 @Composable
-private fun CommentList(showId: String, episodeId: String) {
-    var comments by remember(episodeId) { mutableStateOf<List<Comment>>(emptyList()) }
-    var cursor by remember(episodeId) { mutableStateOf<String?>(null) }
-    var request by remember(episodeId) { mutableIntStateOf(0) }
-    var loading by remember(episodeId) { mutableStateOf(true) }
-    var failed by remember(episodeId) { mutableStateOf(false) }
-    LaunchedEffect(episodeId, request) {
-        loading = true
-        failed = false
-        try {
-            val page = Comments.page(showId, episodeId, cursor)
-            comments = (comments + page.comments).distinctBy { it.id }
-            cursor = page.cursor
-        } catch (e: CancellationException) { throw e }
-        catch (e: Exception) { failed = true }
-        loading = false
-    }
-    LazyColumn(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Text(t("Comments", "评论"), style = MaterialTheme.typography.titleLarge) }
-        items(comments, key = { it.id }) { comment ->
-            Column {
-                Text("${comment.author}  ♥ ${comment.likes}", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
-                Text(comment.text)
-            }
-        }
-        item {
-            when {
-                loading -> CircularProgressIndicator()
-                failed -> Message(t("Comments unavailable", "评论暂不可用")) { request++ }
-                cursor != null -> Pill(t("More", "更多")) { request++ }
-                comments.isEmpty() -> Text(t("No comments yet", "暂无评论"))
-            }
-        }
-    }
-}
-
-@Composable
-private fun SendList(watch: Watch, onSent: (Boolean) -> Unit) {
+private fun SendList(watch: Watch, onDone: () -> Unit) {
     val context = LocalContext.current
     var devices by remember { mutableStateOf(listOf<android.net.nsd.NsdServiceInfo>()) }
     var status by remember { mutableStateOf("") }
+    var sent by remember { mutableStateOf(false) }
+    // The TV has confirmed: show that briefly, then close.
+    LaunchedEffect(sent) { if (sent) { delay(1200); onDone() } }
     val finder = remember { TvFinder(context) { devices = it } }
     val snapshot = remember { watch }
     DisposableEffect(finder) { finder.start(); onDispose { finder.stop() } }
@@ -352,8 +312,8 @@ private fun SendList(watch: Watch, onSent: (Boolean) -> Unit) {
             Pill(tv.serviceName, Modifier.fillMaxWidth()) {
                 status = t("Sending…", "发送中…")
                 finder.send(tv, snapshot) { ok ->
-                    status = if (ok) t("Playing on the TV", "已在电视播放") else t("Could not reach the TV", "无法连接电视")
-                    onSent(ok)
+                    status = if (ok) t("Sent to the TV", "已发送到电视") else t("Could not reach the TV", "无法连接电视")
+                    sent = ok
                 }
             }
         }

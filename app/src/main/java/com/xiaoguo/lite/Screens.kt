@@ -197,14 +197,7 @@ private fun Heading(text: String) = Text(text, Modifier.padding(12.dp), style = 
 private fun Settings() {
     Column(Modifier.padding(16.dp).widthIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Heading(t("Settings", "设置"))
-        Pill(t("Auto-play next episode: ", "自动连播：") + if (Store.autoNext) t("On", "开") else t("Off", "关"),
-            Modifier.fillMaxWidth()) { Store.autoNext = !Store.autoNext }
-        Pill(t("Playback speed: ", "播放倍速：") + "${Store.speed}×", Modifier.fillMaxWidth()) {
-            Store.speed = Store.speeds[(Store.speeds.indexOf(Store.speed) + 1) % Store.speeds.size]
-        }
-        var cleared by remember { mutableStateOf(false) }
-        Pill(if (cleared) t("Watch history cleared", "观看记录已清除") else t("Clear watch history", "清除观看记录"),
-            Modifier.fillMaxWidth()) { Store.clearHistory(); cleared = true }
-        Text("XiaoGuo Lite ${BuildConfig.VERSION_NAME} · GPL-3.0", Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
+        Pill(t("Danmaku: ", "弹幕：") + if (Store.danmaku) t("On", "开") else t("Off", "关"),
+            Modifier.fillMaxWidth()) { Store.danmaku = !Store.danmaku }
     }
 }
