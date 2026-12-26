@@ -207,6 +207,8 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
     }
     BackHandler(enabled = fullscreen) { fullscreen = false }
 
+    val marginX = if (tv) TvMarginX else PhoneMargin
+    val marginY = if (tv) TvMarginY else 16.dp
     Box(Modifier.fillMaxSize().onPreviewKeyEvent { event ->
         val native = event.nativeKeyEvent
         if (native.action != KeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
@@ -255,21 +257,22 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
         if (controls) {
             Row(Modifier.align(Alignment.TopStart).fillMaxWidth().background(Color(0x99000000))
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                .padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (!tv) IconPill(R.drawable.ic_back, t("Back", "返回"), iconSize = 36.dp) {
+                .padding(marginX, marginY), verticalAlignment = Alignment.CenterVertically) {
+                if (!tv) IconPill(R.drawable.ic_back, t("Back", "返回")) {
                     if (fullscreen) fullscreen = false else onClose()
                 }
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text(show.title, color = Color.White, style = MaterialTheme.typography.titleMedium)
-                    Text(t("Episode ${page + 1} of ${episodes.size}", "第 ${page + 1} / ${episodes.size} 集"), color = Color.LightGray)
+                    Text(t("Episode ${page + 1} of ${episodes.size}", "第 ${page + 1} / ${episodes.size} 集"), color = Color.LightGray,
+                        style = MaterialTheme.typography.bodyMedium)
                 }
                 val followed = Store.followed.any { it.id == show.id }
                 Pill(if (followed) t("★ Followed", "★ 已追") else t("☆ Follow", "☆ 追剧")) { Store.toggleFollow(show) }
             }
             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color(0x99000000))
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-                .padding(12.dp)) {
-                Text("${clock(position)} / ${clock(duration)}", color = Color.White)
+                .padding(marginX, marginY)) {
+                Text("${clock(position)} / ${clock(duration)}", color = Color.White, style = MaterialTheme.typography.bodyMedium)
                 if (tv) LinearProgressIndicator(
                     progress = { if (duration > 0) position / duration.toFloat() else 0f },
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),

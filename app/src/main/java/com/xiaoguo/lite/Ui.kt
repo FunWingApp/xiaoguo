@@ -20,13 +20,18 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 
 val Ink = Color(0xFF0E1513)
 val Panel = Color(0xFF1A2421)
 val Tangerine = Color(0xFFFF9F1C)
+
+/** One height for every button, and one distance from the screen edges per device. */
+val ControlSize = 48.dp
+val PhoneMargin = 20.dp
+val TvMarginX = 48.dp
+val TvMarginY = 32.dp
 
 @Composable
 fun LiteTheme(content: @Composable () -> Unit) = MaterialTheme(
@@ -46,16 +51,17 @@ fun Modifier.focusClick(onClick: () -> Unit): Modifier {
 
 @Composable
 fun Pill(label: String, modifier: Modifier = Modifier, selected: Boolean = false, onClick: () -> Unit) {
-    Box(modifier.focusClick(onClick).background(if (selected) Tangerine else Color(0xCC24332F)).padding(14.dp, 10.dp),
+    Box(modifier.heightIn(min = ControlSize).focusClick(onClick).background(if (selected) Tangerine else Color(0xCC24332F))
+        .padding(14.dp, 10.dp),
         contentAlignment = Alignment.Center) {
         Text(label, color = if (selected) Ink else Color.White, style = MaterialTheme.typography.labelLarge)
     }
 }
 
 @Composable
-fun IconPill(icon: Int, label: String, modifier: Modifier = Modifier, iconSize: Dp = 24.dp, onClick: () -> Unit) {
-    Box(modifier.focusClick(onClick).background(Color(0xCC24332F)).padding(14.dp, 10.dp), contentAlignment = Alignment.Center) {
-        Icon(painterResource(icon), contentDescription = label, tint = Color.White, modifier = Modifier.size(iconSize))
+fun IconPill(icon: Int, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(modifier.size(ControlSize).focusClick(onClick).background(Color(0xCC24332F)), contentAlignment = Alignment.Center) {
+        Icon(painterResource(icon), contentDescription = label, tint = Color.White, modifier = Modifier.size(24.dp))
     }
 }
 
@@ -64,8 +70,8 @@ fun IconPill(icon: Int, label: String, modifier: Modifier = Modifier, iconSize: 
 fun SwitchRow(label: String, checked: Boolean, onToggle: () -> Unit) {
     Row(Modifier.fillMaxWidth().focusClick(onToggle).background(Color(0xCC24332F))
         .semantics { role = Role.Switch; toggleableState = ToggleableState(checked) }
-        .padding(16.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f), color = Color.White, style = MaterialTheme.typography.titleMedium)
+        .heightIn(min = ControlSize).padding(14.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), color = Color.White, style = MaterialTheme.typography.labelLarge)
         Switch(checked = checked, onCheckedChange = null)
     }
 }
@@ -78,7 +84,7 @@ fun ShowRow(show: Show, note: String = "", onClick: () -> Unit) {
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(show.title, style = MaterialTheme.typography.titleMedium)
             val sub = note.ifEmpty { if (show.count > 0) t("${show.count} episodes", "全 ${show.count} 集") else "" }
-            if (sub.isNotEmpty()) Text(sub, color = Color.Gray, style = MaterialTheme.typography.bodySmall)
+            if (sub.isNotEmpty()) Text(sub, color = Color.Gray, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
@@ -88,8 +94,8 @@ fun ShowRow(show: Show, note: String = "", onClick: () -> Unit) {
 fun ShowCard(show: Show, note: String = "", modifier: Modifier = Modifier, onClick: () -> Unit) {
     Column(modifier.width(150.dp).focusClick(onClick).padding(6.dp)) {
         Cover(show, Modifier.fillMaxWidth())
-        Text(show.title, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.titleSmall)
-        if (note.isNotEmpty()) Text(note, color = Color.Gray, style = MaterialTheme.typography.bodySmall)
+        Text(show.title, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.titleMedium)
+        if (note.isNotEmpty()) Text(note, color = Color.Gray, style = MaterialTheme.typography.bodyMedium)
     }
 }
 

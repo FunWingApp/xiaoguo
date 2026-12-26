@@ -24,7 +24,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.CancellationException
@@ -79,8 +81,9 @@ private fun FeedFooter(feed: Feed, empty: String) {
 }
 
 @Composable
-private fun Categories(browser: Browser) {
-    LazyRow(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun Categories(browser: Browser, inset: Dp) {
+    LazyRow(Modifier.padding(vertical = 8.dp), contentPadding = PaddingValues(horizontal = inset),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(Category.entries) { category ->
             Pill(t(category.en, category.zh), selected = browser.category == category) { browser.category = category }
         }
@@ -89,6 +92,8 @@ private fun Categories(browser: Browser) {
 
 @Composable
 private fun LoadFirst(feed: Feed) = LaunchedEffect(feed) { if (feed.shows.isEmpty()) feed.more() }
+
+private val ListInset = PaddingValues(horizontal = PhoneMargin - 8.dp)
 
 /** Shows the first batch as soon as it arrives, then tops up a short list once. */
 @Composable
@@ -100,36 +105,36 @@ private fun LoadSearch(feed: Feed) = LaunchedEffect(feed) {
 @Composable
 fun PhoneApp(browser: Browser, play: (Watch) -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    val tabs = listOf("🔥" to t("Popular", "热播"), "🔍" to t("Search", "搜索"), "★" to t("Library", "追剧"), "⚙" to t("Settings", "设置"))
+    val tabs = listOf(R.drawable.ic_popular to t("Popular", "热播"), R.drawable.ic_search to t("Search", "搜索"), R.drawable.ic_library to t("Library", "追剧"), R.drawable.ic_settings to t("Settings", "设置"))
     Scaffold(bottomBar = {
         NavigationBar {
             tabs.forEachIndexed { index, (icon, label) ->
-                NavigationBarItem(selected = tab == index, onClick = { tab = index }, icon = { Text(icon) }, label = { Text(label) })
+                NavigationBarItem(selected = tab == index, onClick = { tab = index }, icon = { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp)) }, label = { Text(label) })
             }
         }
     }) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             when (tab) {
                 0 -> Column {
-                    Categories(browser)
+                    Categories(browser, PhoneMargin)
                     val feed = browser.feed
                     LoadFirst(feed)
                     key(browser.category) {
-                        LazyColumn {
+                        LazyColumn(contentPadding = ListInset) {
                             items(feed.shows, key = { it.id }) { show -> ShowRow(show) { play(Store.resume(show)) } }
                             item { FeedFooter(feed, t("Nothing here yet", "暂无内容")) }
                         }
                     }
                 }
                 1 -> Search(browser, play)
-                2 -> LazyColumn {
+                2 -> LazyColumn(contentPadding = ListInset) {
                     if (Store.history.isNotEmpty()) item { Heading(t("Continue watching", "继续观看")) }
                     items(Store.history.take(10), key = { "h" + it.show.id }) { ShowRow(it.show, episodeNote(it)) { play(it) } }
                     item { Heading(t("Followed", "我的追剧")) }
                     if (Store.followed.isEmpty()) item { Message(t("Tap Follow in the player to keep a show here", "在播放页点“追剧”即可收藏")) }
                     items(Store.followed, key = { "f" + it.id }) { ShowRow(it) { play(Store.resume(it)) } }
                 }
-                else -> Settings()
+                else -> Settings(Modifier.padding(horizontal = PhoneMargin, vertical = 8.dp))
             }
         }
     }
@@ -138,16 +143,17 @@ fun PhoneApp(browser: Browser, play: (Watch) -> Unit) {
 @Composable
 private fun Search(browser: Browser, play: (Watch) -> Unit) {
     val focus = LocalFocusManager.current
+    LaunchedEffect(Unit) { Catalog.warmUp() }
     Column {
         OutlinedTextField(
             value = browser.query, onValueChange = { browser.query = it }, singleLine = true,
-            label = { Text(t("Show name", "剧名")) }, modifier = Modifier.fillMaxWidth().padding(12.dp),
+            label = { Text(t("Show name", "剧名")) }, modifier = Modifier.fillMaxWidth().padding(horizontal = PhoneMargin, vertical = 12.dp),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { browser.search(); focus.clearFocus() }),
         )
         browser.results?.let { feed ->
             LoadSearch(feed)
-            LazyColumn {
+            LazyColumn(contentPadding = ListInset) {
                 items(feed.shows, key = { it.id }) { show -> ShowRow(show) { play(Store.resume(show)) } }
                 item { FeedFooter(feed, t("No results", "没有找到")) }
             }
@@ -162,7 +168,7 @@ fun TvApp(browser: Browser, play: (Watch) -> Unit) {
     val menu = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { menu.requestFocus() } }
     BackHandler(enabled = tab != 0) { tab = 0 }
-    Column(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 24.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = TvMarginX, vertical = TvMarginY)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             listOf(t("Watch", "观看"), t("Search", "搜索"), t("Library", "追剧"), t("Settings", "设置")).forEachIndexed { index, label ->
                 Pill(label, if (index == tab) Modifier.focusRequester(menu) else Modifier, selected = tab == index) { tab = index }
@@ -179,7 +185,7 @@ fun TvApp(browser: Browser, play: (Watch) -> Unit) {
                             LazyRow { items(Store.history.take(10), key = { it.show.id }) { ShowCard(it.show, episodeNote(it)) { play(it) } } }
                         }
                     }
-                    wide { Column { Heading(t("Popular", "热播")); Categories(browser) } }
+                    wide { Column { Heading(t("Popular", "热播")); Categories(browser, 8.dp) } }
                     items(feed.shows, key = { it.id }) { show -> ShowCard(show) { play(Store.resume(show)) } }
                     wide { FeedFooter(feed, t("Nothing here yet", "暂无内容")) }
                 }
@@ -190,7 +196,7 @@ fun TvApp(browser: Browser, play: (Watch) -> Unit) {
                 if (Store.followed.isEmpty()) wide { Message(t("Follow a show from the player", "在播放页点“追剧”即可收藏")) }
                 items(Store.followed, key = { it.id }) { show -> ShowCard(show) { play(Store.resume(show)) } }
             }
-            else -> Settings()
+            else -> Settings(Modifier.padding(vertical = 8.dp))
         }
     }
 }
@@ -199,6 +205,7 @@ fun TvApp(browser: Browser, play: (Watch) -> Unit) {
 private fun TvSearch(browser: Browser, play: (Watch) -> Unit) {
     var typing by remember { mutableStateOf(false) }
     val feed = browser.results
+    LaunchedEffect(Unit) { Catalog.warmUp() }
     if (feed != null) LoadSearch(feed)
     TvGrid {
         wide {
@@ -249,11 +256,11 @@ private fun LazyGridScope.wide(content: @Composable () -> Unit) =
     item(span = { GridItemSpan(maxLineSpan) }) { content() }
 
 @Composable
-private fun Heading(text: String) = Text(text, Modifier.padding(12.dp), style = MaterialTheme.typography.titleLarge)
+private fun Heading(text: String) = Text(text, Modifier.padding(8.dp, 12.dp), style = MaterialTheme.typography.titleLarge)
 
 @Composable
-private fun Settings() {
-    Column(Modifier.padding(16.dp).widthIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+private fun Settings(modifier: Modifier) {
+    Column(modifier.widthIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Heading(t("Settings", "设置"))
         SwitchRow(t("Scrolling comments", "滚动评论"), Store.danmaku) { Store.danmaku = !Store.danmaku }
     }

@@ -640,6 +640,26 @@ public final class Client {
         return appSearchPage(keyword, 40, skipN, true);
     }
 
+    /**
+     * Does the one-time work of a first search ahead of time: loads the signer and opens a
+     * connection that the search can reuse. No search or other API call is made.
+     */
+    public static void warmUp() throws IOException {
+        long started = System.currentTimeMillis();
+        PureSign.sign(buildUrl("/reading/bookapi/search/tab/v", null), null, started / 1000L);
+        long signed = System.currentTimeMillis();
+        java.net.HttpURLConnection conn =
+                (java.net.HttpURLConnection) new java.net.URL("https://" + HOST + "/").openConnection();
+        conn.setRequestMethod("HEAD");
+        conn.setConnectTimeout(5000);
+        conn.setReadTimeout(5000);
+        // Closing the stream, without disconnect(), leaves the connection in the pool.
+        java.io.InputStream in = conn.getResponseCode() >= 400 ? conn.getErrorStream() : conn.getInputStream();
+        if (in != null) in.close();
+        android.util.Log.i("XGSearch", "warm-up: signer " + (signed - started) + " ms, connection "
+                + (System.currentTimeMillis() - signed) + " ms");
+    }
+
     private static Page appSearchPage(String query, int limit, int skipN, boolean batch) throws Exception {
         // App cursor accumulator; every page preserves upstream passback/search_id.
         // 游标状态可复用：同一关键词的续页从头重抓上游，靠这里的缓存兜住重复请求

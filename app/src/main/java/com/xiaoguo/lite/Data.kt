@@ -75,6 +75,12 @@ object Catalog {
         return null
     }
 
+    /** Best effort: a failure here only means the first search does this work itself. */
+    suspend fun warmUp() = runInterruptible(Dispatchers.IO) {
+        runCatching { Client.warmUp() }
+        Unit
+    }
+
     suspend fun search(query: String, offset: Int): Listing = runInterruptible(Dispatchers.IO) {
         val started = System.currentTimeMillis()
         val page = Client.searchBatch(query, offset)
