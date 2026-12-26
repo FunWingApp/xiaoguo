@@ -625,13 +625,25 @@ public final class Client {
         int skipN = Math.max(0, Math.min(skip, 10000));
         if (keyword.isEmpty()) return Page.slice(new ArrayList<>(), skipN, limit, false);
         if (keyword.length() > 200) throw new IllegalArgumentException("搜索词过长");
-        return appSearchPage(keyword, limit, skipN);
+        return appSearchPage(keyword, limit, skipN, false);
     }
 
-    private static Page appSearchPage(String query, int limit, int skipN) throws Exception {
+    /**
+     * Like {@link #searchPage}, but returns as soon as there is anything new after {@code skip},
+     * instead of requesting upstream pages one after another until a full page is collected.
+     */
+    public static Page searchBatch(String query, int skip) throws Exception {
+        String keyword = query == null ? "" : query.trim();
+        int skipN = Math.max(0, Math.min(skip, 10000));
+        if (keyword.isEmpty()) return Page.slice(new ArrayList<>(), skipN, 40, false);
+        if (keyword.length() > 200) throw new IllegalArgumentException("搜索词过长");
+        return appSearchPage(keyword, 40, skipN, true);
+    }
+
+    private static Page appSearchPage(String query, int limit, int skipN, boolean batch) throws Exception {
         // App cursor accumulator; every page preserves upstream passback/search_id.
         // 游标状态可复用：同一关键词的续页从头重抓上游，靠这里的缓存兜住重复请求
-        String ck = Safeguards.cacheKey("searchp", query, limit, skipN);
+        String ck = Safeguards.cacheKey("searchp", query, limit, skipN, batch);
         Object cached = Safeguards.cacheGet(ck);
         if (cached instanceof Object[]) {
             Object[] arr = (Object[]) cached;
@@ -673,7 +685,7 @@ public final class Client {
             // 注意：hasMore 初值为 false，不能在首轮就用它判断退出，
             // 否则第一页都抓不到（搜索恒返回 0 条）。首次无条件抓一轮。
             if (Thread.currentThread().isInterrupted()) throw new java.io.InterruptedIOException("请求已取消");
-            if (results.size() >= want) break;
+            if (results.size() >= want || (batch && results.size() > skipN)) break;
             if (page > 0 && !hasMore) break;
             Map<String, Object> q = Json.obj();
             q.put("query", query);
@@ -686,8 +698,12 @@ public final class Client {
             if (!searchId.isEmpty()) q.put("search_id", searchId);
 
             Map<String, Object> j;
+            long started = System.currentTimeMillis();
             try {
                 j = api("GET", "/reading/bookapi/search/tab/v", null, q, 1, true);
+                // Timing only: the search words and responses are never logged.
+                android.util.Log.i("XGSearch", "request " + (page + 1) + ": "
+                        + (System.currentTimeMillis() - started) + " ms");
             } catch (Exception e) {
                 // 翻页中途失败：保留已累积的部分，交由调用方判断 has_more，
                 // 不能把整个请求判死，否则续页永远无结果
@@ -724,7 +740,9 @@ public final class Client {
                 new ArrayList<>(results), new ArrayList<>(seen), offset, passback, searchId, hasMore}, 600);
 
         // 丢掉前 skipN 条，只交付之后的那一页（切片逻辑见 Page.slice）
-        Page page = Page.slice(results, skipN, limit, hasMore);
+        // A batch hands over everything collected after skip, so the slice is sized to fit it.
+        int size = batch ? Math.max(1, results.size() - skipN) : limit;
+        Page page = Page.slice(results, skipN, size, hasMore);
         Safeguards.cacheSet(ck, new Object[]{page.items, page.hasMore, page.nextSkip}, 600);
         return page;
     }

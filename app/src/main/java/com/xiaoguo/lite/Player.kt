@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.xiaoguo.lite
 
+import android.app.Activity
+import android.content.pm.ActivityInfo
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
@@ -25,9 +27,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -91,6 +97,7 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
     var controls by remember { mutableStateOf(true) }
     var touched by remember { mutableIntStateOf(0) }
     var sheet by remember { mutableStateOf<Sheet?>(null) }
+    var fullscreen by remember { mutableStateOf(false) }
     val rootFocus = remember { FocusRequester() }
     val playFocus = remember { FocusRequester() }
 
@@ -181,6 +188,24 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
         }
     }
     BackHandler(enabled = tv && controls) { controls = false }
+    // Phone only: landscape without system bars. Leaving the player always restores portrait.
+    val view = LocalView.current
+    if (!tv) DisposableEffect(fullscreen) {
+        val activity = context as? Activity
+        val bars = activity?.let { WindowCompat.getInsetsController(it.window, view) }
+        if (fullscreen) {
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            bars?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            bars?.hide(WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose {
+            if (fullscreen) {
+                activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                bars?.show(WindowInsetsCompat.Type.systemBars())
+            }
+        }
+    }
+    BackHandler(enabled = fullscreen) { fullscreen = false }
 
     Box(Modifier.fillMaxSize().onPreviewKeyEvent { event ->
         val native = event.nativeKeyEvent
@@ -229,8 +254,11 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
 
         if (controls) {
             Row(Modifier.align(Alignment.TopStart).fillMaxWidth().background(Color(0x99000000))
-                .statusBarsPadding().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (!tv) Pill("←", onClick = onClose)
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                .padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (!tv) IconPill(R.drawable.ic_back, t("Back", "返回"), iconSize = 36.dp) {
+                    if (fullscreen) fullscreen = false else onClose()
+                }
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text(show.title, color = Color.White, style = MaterialTheme.typography.titleMedium)
                     Text(t("Episode ${page + 1} of ${episodes.size}", "第 ${page + 1} / ${episodes.size} 集"), color = Color.LightGray)
@@ -239,7 +267,8 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
                 Pill(if (followed) t("★ Followed", "★ 已追") else t("☆ Follow", "☆ 追剧")) { Store.toggleFollow(show) }
             }
             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color(0x99000000))
-                .navigationBarsPadding().padding(12.dp)) {
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                .padding(12.dp)) {
                 Text("${clock(position)} / ${clock(duration)}", color = Color.White)
                 if (tv) LinearProgressIndicator(
                     progress = { if (duration > 0) position / duration.toFloat() else 0f },
@@ -260,6 +289,14 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
                         if (playing) t("Pause", "暂停") else t("Play", "播放"), Modifier.focusRequester(playFocus)) { toggle() }
                     IconPill(R.drawable.ic_next, t("Next episode", "下一集")) { go(page + 1) }
                     Pill(t("Episodes", "选集")) { sheet = Sheet.EPISODES }
+                    // On TV this saves a trip out of the player to Settings.
+                    if (tv) Pill(if (Store.danmaku) t("Comments: On", "滚动评论：开") else t("Comments: Off", "滚动评论：关")) {
+                        Store.danmaku = !Store.danmaku
+                    }
+                    if (!tv) IconPill(if (fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen,
+                        if (fullscreen) t("Exit full screen", "退出全屏") else t("Rotate to full screen", "横屏全屏")) {
+                        fullscreen = !fullscreen
+                    }
                     if (!tv) IconPill(R.drawable.ic_cast, t("Send to TV", "投到电视")) {
                         player.pause()
                         save()

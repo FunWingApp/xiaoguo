@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.xiaoguo.lite
 
+import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,11 +19,14 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -86,6 +90,13 @@ private fun Categories(browser: Browser) {
 @Composable
 private fun LoadFirst(feed: Feed) = LaunchedEffect(feed) { if (feed.shows.isEmpty()) feed.more() }
 
+/** Shows the first batch as soon as it arrives, then tops up a short list once. */
+@Composable
+private fun LoadSearch(feed: Feed) = LaunchedEffect(feed) {
+    if (feed.shows.isEmpty()) feed.more()
+    if (feed.shows.size < 10 && !feed.failed) feed.more()
+}
+
 @Composable
 fun PhoneApp(browser: Browser, play: (Watch) -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -135,7 +146,7 @@ private fun Search(browser: Browser, play: (Watch) -> Unit) {
             keyboardActions = KeyboardActions(onSearch = { browser.search(); focus.clearFocus() }),
         )
         browser.results?.let { feed ->
-            LoadFirst(feed)
+            LoadSearch(feed)
             LazyColumn {
                 items(feed.shows, key = { it.id }) { show -> ShowRow(show) { play(Store.resume(show)) } }
                 item { FeedFooter(feed, t("No results", "没有找到")) }
@@ -144,7 +155,7 @@ private fun Search(browser: Browser, play: (Watch) -> Unit) {
     }
 }
 
-/** TV has no search: Watch (continue + popular), Library (followed) and Settings. */
+/** TV tabs: Watch (continue + popular), Search, Library (followed) and Settings. */
 @Composable
 fun TvApp(browser: Browser, play: (Watch) -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -153,7 +164,7 @@ fun TvApp(browser: Browser, play: (Watch) -> Unit) {
     BackHandler(enabled = tab != 0) { tab = 0 }
     Column(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 24.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            listOf(t("Watch", "观看"), t("Library", "追剧"), t("Settings", "设置")).forEachIndexed { index, label ->
+            listOf(t("Watch", "观看"), t("Search", "搜索"), t("Library", "追剧"), t("Settings", "设置")).forEachIndexed { index, label ->
                 Pill(label, if (index == tab) Modifier.focusRequester(menu) else Modifier, selected = tab == index) { tab = index }
             }
         }
@@ -173,12 +184,59 @@ fun TvApp(browser: Browser, play: (Watch) -> Unit) {
                     wide { FeedFooter(feed, t("Nothing here yet", "暂无内容")) }
                 }
             }
-            1 -> TvGrid {
+            1 -> TvSearch(browser, play)
+            2 -> TvGrid {
                 wide { Heading(t("Followed", "我的追剧")) }
                 if (Store.followed.isEmpty()) wide { Message(t("Follow a show from the player", "在播放页点“追剧”即可收藏")) }
                 items(Store.followed, key = { it.id }) { show -> ShowCard(show) { play(Store.resume(show)) } }
             }
             else -> Settings()
+        }
+    }
+}
+
+@Composable
+private fun TvSearch(browser: Browser, play: (Watch) -> Unit) {
+    var typing by remember { mutableStateOf(false) }
+    val feed = browser.results
+    if (feed != null) LoadSearch(feed)
+    TvGrid {
+        wide {
+            val words = browser.query.ifBlank { t("Search for a show", "搜索剧集") }
+            Pill("🔍  $words", Modifier.fillMaxWidth().padding(12.dp)) { typing = true }
+        }
+        if (feed != null) {
+            items(feed.shows, key = { it.id }) { show -> ShowCard(show) { play(Store.resume(show)) } }
+            wide { FeedFooter(feed, t("No results", "没有找到")) }
+        }
+    }
+    if (typing) SearchDialog(browser) { typing = false }
+}
+
+/** Typing happens in a dialog, so the on-screen keyboard only opens when asked for. */
+@Composable
+private fun SearchDialog(browser: Browser, onDone: () -> Unit) {
+    val field = remember { FocusRequester() }
+    fun submit() { browser.search(); onDone() }
+    Dialog(onDismissRequest = onDone) {
+        Surface(shape = MaterialTheme.shapes.large, color = Panel) {
+            val focus = LocalFocusManager.current
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = browser.query, onValueChange = { browser.query = it }, singleLine = true,
+                    label = { Text(t("Show name", "剧名")) },
+                    // A text field keeps the D-pad to itself; let "down" reach the button.
+                    modifier = Modifier.fillMaxWidth().focusRequester(field).onPreviewKeyEvent {
+                        val key = it.nativeKeyEvent
+                        key.action == KeyEvent.ACTION_DOWN && key.keyCode == KeyEvent.KEYCODE_DPAD_DOWN &&
+                            focus.moveFocus(FocusDirection.Down)
+                    },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { submit() }),
+                )
+                Pill(t("Search", "搜索"), Modifier.fillMaxWidth()) { submit() }
+                LaunchedEffect(Unit) { runCatching { field.requestFocus() } }
+            }
         }
     }
 }
@@ -197,7 +255,6 @@ private fun Heading(text: String) = Text(text, Modifier.padding(12.dp), style = 
 private fun Settings() {
     Column(Modifier.padding(16.dp).widthIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Heading(t("Settings", "设置"))
-        Pill(t("Danmaku: ", "弹幕：") + if (Store.danmaku) t("On", "开") else t("Off", "关"),
-            Modifier.fillMaxWidth()) { Store.danmaku = !Store.danmaku }
+        SwitchRow(t("Scrolling comments", "滚动评论"), Store.danmaku) { Store.danmaku = !Store.danmaku }
     }
 }

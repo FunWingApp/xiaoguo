@@ -15,6 +15,12 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 
@@ -47,9 +53,20 @@ fun Pill(label: String, modifier: Modifier = Modifier, selected: Boolean = false
 }
 
 @Composable
-fun IconPill(icon: Int, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun IconPill(icon: Int, label: String, modifier: Modifier = Modifier, iconSize: Dp = 24.dp, onClick: () -> Unit) {
     Box(modifier.focusClick(onClick).background(Color(0xCC24332F)).padding(14.dp, 10.dp), contentAlignment = Alignment.Center) {
-        Icon(painterResource(icon), contentDescription = label, tint = Color.White, modifier = Modifier.size(24.dp))
+        Icon(painterResource(icon), contentDescription = label, tint = Color.White, modifier = Modifier.size(iconSize))
+    }
+}
+
+/** A setting with a flip switch. The whole row is one target: tap it, or press OK on a remote. */
+@Composable
+fun SwitchRow(label: String, checked: Boolean, onToggle: () -> Unit) {
+    Row(Modifier.fillMaxWidth().focusClick(onToggle).background(Color(0xCC24332F))
+        .semantics { role = Role.Switch; toggleableState = ToggleableState(checked) }
+        .padding(16.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), color = Color.White, style = MaterialTheme.typography.titleMedium)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 

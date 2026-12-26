@@ -76,7 +76,9 @@ object Catalog {
     }
 
     suspend fun search(query: String, offset: Int): Listing = runInterruptible(Dispatchers.IO) {
-        val page = Client.searchPage(query, 20, offset)
+        val started = System.currentTimeMillis()
+        val page = Client.searchBatch(query, offset)
+        android.util.Log.i("XGSearch", "offset $offset: ${page.items.size} results in ${System.currentTimeMillis() - started} ms")
         val shows = page.items.mapNotNull { raw ->
             val item = Json.optObj(raw) ?: return@mapNotNull null
             val id = Json.optStr(item["series_id"], "")
