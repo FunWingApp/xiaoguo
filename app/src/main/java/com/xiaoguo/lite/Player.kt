@@ -78,6 +78,11 @@ fun PlayerScreen(start: Watch, tv: Boolean, onClose: () -> Unit) {
     }
 }
 
+/** Addresses are signed, so they are kept out of the log. */
+private fun logFailure(what: String, e: Throwable) {
+    Log.w("XGPlay", "$what: ${e.javaClass.simpleName}: ${e.message?.replace(Regex("https?://\\S+"), "<address>")}\n" + Log.getStackTraceString(e).replace(Regex("https?://\\S+"), "<address>"))
+}
+
 private enum class Sheet { EPISODES, SEND }
 
 /**
@@ -101,7 +106,7 @@ private class NextEpisode(private val scope: CoroutineScope) {
             try { load().also { readyAt = SystemClock.elapsedRealtime() } }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) {
-                Log.i("XGPlay", "preload failed; it will load normally")
+                logFailure("preload failed; it will load normally", e)
                 null
             }
         }
@@ -193,6 +198,7 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
             override fun onPlayWhenReadyChanged(ready: Boolean, reason: Int) { playing = ready }
             override fun onPlayerError(e: PlaybackException) {
                 resumeAt = currentPage to player.currentPosition
+                logFailure("playback failed", e)
                 error = t("Playback failed", "播放失败")
             }
         }
@@ -235,6 +241,7 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            logFailure("episode ${page + 1} failed", e)
             error = t("This episode is not available right now", "本集暂时无法播放")
         } finally {
             // A slow, cancelled load must not clear the episode that replaced it.

@@ -131,7 +131,8 @@ object Catalog {
                         + "${(session?.downloadedBytes() ?: 0) / 1024} KB")
                     opening = false
                     PreparedVideo(episode.id, "", session = session)
-                } catch (_: ProgressiveMedia.UnsupportedException) {
+                } catch (e: ProgressiveMedia.UnsupportedException) {
+                    android.util.Log.i("XGPlay", "cannot stream (${e.message}); downloading the whole file")
                     PreparedVideo(episode.id, Stream.prepare(episode.id, "", track, listener))
                 }
             }
