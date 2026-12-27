@@ -21,7 +21,7 @@ Complete application source, build scripts and modifications accompany the test 
 
 ## Personal account integration (0.6.0)
 
-The native account protocol in `app/src/main/java/com/hongguo/account/protocol/` is adapted from:
+The native account protocol in `lite` is adapted from:
 
 - tsukiyo-zero/hongguoTV, commit `34c793055fa897075d9061dc7d62ee84031ef855` (2026-10-24), GPL-3.0-only.
   https://github.com/tsukiyo-zero/hongguoTV/tree/34c793055fa897075d9061dc7d62ee84031ef855/kotlin-tv
@@ -38,7 +38,7 @@ Additional runtime dependencies: OkHttp 4.12.0 and Okio (Apache-2.0), Bouncy Cas
 
 ## Playback recovery (0.7.2)
 
-On 2026-10-27 the upstream playback endpoint began rejecting per-request synthetic device IDs and signed requests. `app/src/main/java/com/hongguo/api/service/PlaybackDevice.java` (anonymous device registration via ttEncrypt) and the unsigned playback request / inline `video_list` handling in `AppSource.java` were synchronized from:
+On 2026-10-27 the upstream playback endpoint began rejecting per-request synthetic device IDs and signed requests. `lite` (anonymous device registration via ttEncrypt) and the unsigned playback request / inline `video_list` handling in `AppSource.java` were synchronized from:
 
 - tsukiyo-zero/hongguoTV, commit `388931852ddc614db8b00775a3dc54c5ede6307f` (2026-10-27), GPL-3.0-only — `kotlin-tv/core/.../DeviceRegister.kt` and `PlaybackDeviceSession.kt`.
   https://github.com/tsukiyo-zero/hongguoTV/tree/388931852ddc614db8b00775a3dc54c5ede6307f/kotlin-tv
@@ -70,20 +70,20 @@ The fallback's empty-response retry now renews the identity, waits 300 ms and re
 
 ## Related works, seasons and reservations
 
-`app/src/main/java/com/hongguo/account/protocol/RelatedWorks.kt` (request parameters, cell parsing) is adapted from tsukiyo-zero/hongguoTV, commit `f22bb3f` (2026-11-03), GPL-3.0-only — `kotlin-tv/core/.../RelatedWorks.kt` and `ContentRepository.kt` `related`. The reservation request was already adapted from the same project's `CloudAccount.kt` `reserve`.
+`lite` (request parameters, cell parsing) is adapted from tsukiyo-zero/hongguoTV, commit `f22bb3f` (2026-11-03), GPL-3.0-only — `kotlin-tv/core/.../RelatedWorks.kt` and `ContentRepository.kt` `related`. The reservation request was already adapted from the same project's `CloudAccount.kt` `reserve`.
   https://github.com/tsukiyo-zero/hongguoTV/tree/f22bb3f/kotlin-tv
 
 Local changes: content types 1 and 1002 are also accepted, because anonymous requests on 2026-11-04 returned them as a playable drama family. The next season is taken from the single gap in the season numbering, and autoplay only follows that result. Reservations are confirmed by a separate list read and never retried; no reservation has been submitted on a real account here.
 
 ## Website boards, suggestions, likes, watch records and account counters
 
-`app/src/main/java/com/hongguo/account/protocol/WebsiteCatalog.kt` (rank routes, page data shape, suggestion request) is adapted from tsukiyo-zero/hongguoTV, commit `f22bb3f` (2026-11-03), GPL-3.0-only — `kotlin-tv/core/.../RankBrowser.kt`, `ComicRank.kt` and `ContentRepository.kt`. The like list and account counters follow charlie901208/HGTV `android/core/.../Account.kt` and `ContentRepository.kt`, GPL-3.0-only. The watch record request and fields follow jackotom/hongguo-drama 5.6, GPL-3.0-only — `src/native/account-session.js`.
+`lite` (rank routes, page data shape, suggestion request) is adapted from tsukiyo-zero/hongguoTV, commit `f22bb3f` (2026-11-03), GPL-3.0-only — `kotlin-tv/core/.../RankBrowser.kt`, `ComicRank.kt` and `ContentRepository.kt`. The like list and account counters follow charlie901208/HGTV `android/core/.../Account.kt` and `ContentRepository.kt`, GPL-3.0-only. The watch record request and fields follow jackotom/hongguo-drama 5.6, GPL-3.0-only — `src/native/account-session.js`.
 
 Local changes: the rank payload is read with a small attribute parser instead of Jsoup, and the first page omits `?page=1` because the site redirects it. Like and watch record names come from the detail batch, because the list title is often a synopsis. Website requests never carry account cookies. Watch records and account counters are best effort and leave the existing lists unchanged when they fail.
 
 ## 猜你喜欢 (0.7.10)
 
-`app/src/main/java/com/hongguo/account/protocol/GuessFeed.kt` (request parameters, card parsing) is adapted from tsukiyo-zero/hongguoTV, commit `97c5b1d15dc2233e53f6152918c7e3cc3bbebb84` (2026-10-30), GPL-3.0-only — `kotlin-tv/core/.../RecommendationFeed.kt`, whose endpoint path and card shape reference Xanerix/guoapp `native/core/provider_hongguo_recommendations.go`.
+`lite` (request parameters, card parsing) is adapted from tsukiyo-zero/hongguoTV, commit `97c5b1d15dc2233e53f6152918c7e3cc3bbebb84` (2026-10-30), GPL-3.0-only — `kotlin-tv/core/.../RecommendationFeed.kt`, whose endpoint path and card shape reference Xanerix/guoapp `native/core/provider_hongguo_recommendations.go`.
   https://github.com/tsukiyo-zero/hongguoTV/tree/97c5b1d15dc2233e53f6152918c7e3cc3bbebb84/kotlin-tv
 
 Local changes: signed out, the feed is requested anonymously without any cookie or account device; signed in (verified app account only), it carries the account cookie and that account's registered device_id / iid. The request uses the account transport (no redirects, no cookie jar), so the cookie cannot be forwarded to another host. The server session and offset are kept in memory per browse round and discarded on login, logout or account switch. No exposure, click or completion events are reported, and whether the signed-in results match the official App's 猜你喜欢 for the same account has not been verified on a real account.
@@ -169,7 +169,7 @@ Playback v5 model endpoint (2026-11-16)
 
 ## 官方弹幕（0.7.31 起）
 
-`app/src/main/java/com/hongguo/android/danmaku/`（DanmakuRepository、DanmakuLoader、DanmakuView、DanmakuPrefs、DanmakuEmoji）以及播放页的弹幕开关与参数面板，是以下 GPL-3.0-only 原生 Kotlin 实现的移植：
+`lite`（DanmakuRepository、DanmakuLoader、DanmakuView、DanmakuPrefs、DanmakuEmoji）以及播放页的弹幕开关与参数面板，是以下 GPL-3.0-only 原生 Kotlin 实现的移植：
 
 - jycao2/hongguoTV，commit `09019a35691fcbf054217eb7fcf039c7a8dc25e7`（2026-11-16）— `kotlin-tv` 中的 DanmakuRepository.kt、DanmakuLoader.kt、DanmakuView.kt、DanmakuPrefs.kt、DanmakuEmoji.kt，以及其 NOTICE.md 记载的上游来源。
   https://github.com/jycao2/hongguoTV

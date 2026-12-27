@@ -14,7 +14,7 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.FileDataSource
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
-import com.hongguo.api.service.ProgressiveMedia
+import com.xiaoguo.lite.api.service.ProgressiveMedia
 import java.io.EOFException
 import java.io.File
 import java.io.IOException

@@ -2,10 +2,10 @@
 // Read-only, anonymous episode comments, reduced from the original EpisodeCommentClient.
 package com.xiaoguo.lite
 
-import com.hongguo.api.core.PlayerSign
-import com.hongguo.api.playback.AndroidPlaybackProfile
-import com.hongguo.api.playback.Signer
-import com.hongguo.api.service.PlaybackDevice
+import com.xiaoguo.lite.api.core.PlayerSign
+import com.xiaoguo.lite.api.playback.AndroidPlaybackProfile
+import com.xiaoguo.lite.api.playback.Signer
+import com.xiaoguo.lite.api.service.PlaybackDevice
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import okhttp3.HttpUrl.Companion.toHttpUrl

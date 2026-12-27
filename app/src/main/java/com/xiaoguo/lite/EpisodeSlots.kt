@@ -4,7 +4,7 @@ package com.xiaoguo.lite
 
 import android.os.SystemClock
 import android.util.Log
-import com.hongguo.api.service.ProgressiveMedia
+import com.xiaoguo.lite.api.service.ProgressiveMedia
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred

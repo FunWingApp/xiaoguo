@@ -4,11 +4,11 @@
 // api.playback.Signer so the request carries the same device identity as playback.
 package com.xiaoguo.lite
 
-import com.hongguo.api.playback.AndroidPlaybackProfile
-import com.hongguo.api.playback.Signer
-import com.hongguo.api.playback.VendorConstants
-import com.hongguo.api.service.AppSource
 import com.xiaoguo.lite.DanmakuRepository.Companion.IDENTITY_COMPARE_MAX
+import com.xiaoguo.lite.api.playback.AndroidPlaybackProfile
+import com.xiaoguo.lite.api.playback.Signer
+import com.xiaoguo.lite.api.playback.VendorConstants
+import com.xiaoguo.lite.api.service.AppSource
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request

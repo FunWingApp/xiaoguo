@@ -15,8 +15,8 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.annotation.Keep
-import com.hongguo.api.playback.UpstreamVideoTab
-import com.hongguo.api.util.Json
+import com.xiaoguo.lite.api.playback.UpstreamVideoTab
+import com.xiaoguo.lite.api.util.Json
 import java.io.ByteArrayInputStream
 import java.security.MessageDigest
 import java.security.SecureRandom

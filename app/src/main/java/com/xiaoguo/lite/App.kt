@@ -3,10 +3,10 @@ package com.xiaoguo.lite
 
 import android.app.Application
 import android.os.Build
-import com.hongguo.api.playback.AndroidPlaybackProfile
-import com.hongguo.api.playback.UpstreamVideoTab
-import com.hongguo.api.service.AppSource
-import com.hongguo.api.util.Config
+import com.xiaoguo.lite.api.playback.AndroidPlaybackProfile
+import com.xiaoguo.lite.api.playback.UpstreamVideoTab
+import com.xiaoguo.lite.api.service.AppSource
+import com.xiaoguo.lite.api.util.Config
 import java.security.SecureRandom
 import java.util.Locale
 

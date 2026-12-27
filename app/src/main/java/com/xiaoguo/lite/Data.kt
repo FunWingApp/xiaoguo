@@ -7,11 +7,11 @@ import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.hongguo.api.service.AppSource
-import com.hongguo.api.service.Client
-import com.hongguo.api.service.ProgressiveMedia
-import com.hongguo.api.service.Stream
-import com.hongguo.api.util.Json
+import com.xiaoguo.lite.api.service.AppSource
+import com.xiaoguo.lite.api.service.Client
+import com.xiaoguo.lite.api.service.ProgressiveMedia
+import com.xiaoguo.lite.api.service.Stream
+import com.xiaoguo.lite.api.util.Json
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
