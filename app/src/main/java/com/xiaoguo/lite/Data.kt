@@ -16,6 +16,7 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.runInterruptible
 import okhttp3.OkHttpClient
@@ -42,8 +43,20 @@ private val ID = Regex("[0-9]{1,30}")
 object Catalog {
     val http: OkHttpClient by lazy { OkHttpClient.Builder().callTimeout(25, TimeUnit.SECONDS).build() }
 
+    /**
+     * runInterruptible only turns InterruptedException into a cancellation. The network code reports an
+     * interrupted thread as InterruptedIOException, which would reach the screen as a real failure and
+     * show Retry over whatever replaced the cancelled load. A cancelled caller only gets a cancellation.
+     */
+    private suspend fun <T> blocking(block: () -> T): T = try {
+        runInterruptible(Dispatchers.IO, block)
+    } catch (e: Exception) {
+        currentCoroutineContext().ensureActive()
+        throw e
+    }
+
     /** The single ranked list, from the public website. `page` starts at 1. */
-    suspend fun popular(category: Category, page: Int): Listing = runInterruptible(Dispatchers.IO) {
+    suspend fun popular(category: Category, page: Int): Listing = blocking {
         val url = "https://hongguoduanju.com/rank/${category.route}" + if (page > 1) "?page=$page" else ""
         val request = Request.Builder().url(url).header("User-Agent",
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36").build()
@@ -81,7 +94,7 @@ object Catalog {
         Unit
     }
 
-    suspend fun search(query: String, offset: Int): Listing = runInterruptible(Dispatchers.IO) {
+    suspend fun search(query: String, offset: Int): Listing = blocking {
         val started = System.currentTimeMillis()
         val page = Client.searchBatch(query, offset)
         android.util.Log.i("XGSearch", "offset $offset: ${page.items.size} results in ${System.currentTimeMillis() - started} ms")
@@ -94,7 +107,7 @@ object Catalog {
         Listing(shows, if (page.hasMore && page.nextSkip > offset) page.nextSkip else null)
     }
 
-    suspend fun episodes(showId: String): List<Episode> = runInterruptible(Dispatchers.IO) {
+    suspend fun episodes(showId: String): List<Episode> = blocking {
         val started = System.currentTimeMillis()
         val result = Client.getEpisodes(showId)
         android.util.Log.i("XGPlay", "episode list: ${System.currentTimeMillis() - started} ms")
@@ -113,8 +126,8 @@ object Catalog {
         var session: ProgressiveMedia.Session? = null
         var handedOff = false
         try {
-            val video = runInterruptible(Dispatchers.IO) {
-                Stream.cachedPath(episode.id, "")?.let { return@runInterruptible PreparedVideo(episode.id, it) }
+            val video = blocking {
+                Stream.cachedPath(episode.id, "")?.let { return@blocking PreparedVideo(episode.id, it) }
                 var opening = true
                 val started = System.currentTimeMillis()
                 val listener = object : Stream.Progress {
