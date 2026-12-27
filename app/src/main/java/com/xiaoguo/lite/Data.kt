@@ -40,6 +40,10 @@ enum class Category(val route: String, val en: String, val zh: String) {
 
 private val ID = Regex("[0-9]{1,30}")
 
+/** "" is the highest the show offers; the others pick the closest one available. */
+val Qualities = listOf("", "1080p", "720p", "480p")
+fun qualityLabel(quality: String) = quality.ifEmpty { t("Best", "最高") }
+
 object Catalog {
     val http: OkHttpClient by lazy { OkHttpClient.Builder().callTimeout(25, TimeUnit.SECONDS).build() }
 
@@ -123,21 +127,23 @@ object Catalog {
     /** Streams while downloading; falls back to a full download for files that cannot be streamed. */
     suspend fun prepare(episode: Episode, showId: String): PreparedVideo {
         val context = currentCoroutineContext()
+        val quality = Store.quality
         var session: ProgressiveMedia.Session? = null
         var handedOff = false
         try {
             val video = blocking {
-                Stream.cachedPath(episode.id, "")?.let { return@blocking PreparedVideo(episode.id, it) }
+                Stream.cachedPath(episode.id, quality)?.let { return@blocking PreparedVideo(episode.id, it) }
                 var opening = true
                 val started = System.currentTimeMillis()
                 val listener = object : Stream.Progress {
                     override fun update(stage: String, done: Long, total: Long) = Unit
                     override fun isCancelled(): Boolean = Thread.currentThread().isInterrupted || (opening && !context.isActive)
                 }
-                val track = if (episode.albumId.isEmpty()) AppSource.fetch(episode.id, "", showId)
-                    else AppSource.fetchAlbumChild(episode.id, "", episode.albumId)
+                val track = if (episode.albumId.isEmpty()) AppSource.fetch(episode.id, quality, showId)
+                    else AppSource.fetchAlbumChild(episode.id, quality, episode.albumId)
                 val resolved = System.currentTimeMillis()
-                android.util.Log.i("XGPlay", "address: ${resolved - started} ms")
+                android.util.Log.i("XGPlay", "address: ${resolved - started} ms; asked ${quality.ifEmpty { "best" }}, "
+                    + "got ${track.definition}, ${track.size / 1024} KB")
                 try {
                     session = ProgressiveMedia.open(track, listener)
                     android.util.Log.i("XGPlay", "open file: ${System.currentTimeMillis() - resolved} ms, "
@@ -146,7 +152,7 @@ object Catalog {
                     PreparedVideo(episode.id, "", session = session)
                 } catch (e: ProgressiveMedia.UnsupportedException) {
                     android.util.Log.i("XGPlay", "cannot stream (${e.message}); downloading the whole file")
-                    PreparedVideo(episode.id, Stream.prepare(episode.id, "", track, listener))
+                    PreparedVideo(episode.id, Stream.prepare(episode.id, quality, track, listener))
                 }
             }
             handedOff = true
@@ -164,6 +170,11 @@ object Store {
     var history by mutableStateOf<List<Watch>>(emptyList()); private set
     private var danmakuState by mutableStateOf(true)
 
+    private var qualityState by mutableStateOf("")
+    var quality: String
+        get() = qualityState
+        set(value) { qualityState = value; prefs.edit().putString("quality", value).apply() }
+
     var danmaku: Boolean
         get() = danmakuState
         set(value) { danmakuState = value; prefs.edit().putBoolean("danmaku", value).apply() }
@@ -171,6 +182,7 @@ object Store {
     fun init(context: Context) {
         prefs = context.getSharedPreferences("lite", Context.MODE_PRIVATE)
         danmakuState = prefs.getBoolean("danmaku", true)
+        qualityState = prefs.getString("quality", "").orEmpty().takeIf { it in Qualities }.orEmpty()
         followed = read("followed").map { it.first }
         history = read("history").map { (show, json) -> Watch(show, json.optInt("ep"), json.optLong("pos")) }
     }

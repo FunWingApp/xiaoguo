@@ -263,5 +263,11 @@ private fun Settings(modifier: Modifier) {
     Column(modifier.widthIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Heading(t("Settings", "设置"))
         SwitchRow(t("Scrolling comments", "滚动评论"), Store.danmaku) { Store.danmaku = !Store.danmaku }
+        Text(t("Video quality (lower loads faster)", "画质（越低加载越快）"), Modifier.padding(horizontal = 8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Qualities.forEach { quality ->
+                Pill(qualityLabel(quality), selected = Store.quality == quality) { Store.quality = quality }
+            }
+        }
     }
 }
