@@ -1,7 +1,43 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FF9F1C" android:pathData="M54,36 C68,36 77,46 77,59 C77,72 67,81 54,81 C41,81 31,72 31,59 C31,46 40,36 54,36 Z" />
-    <path android:fillColor="#8FE3B0" android:pathData="M55,35 C56,26 63,22 74,23 C73,32 66,37 55,35 Z" />
-    <path android:fillColor="#FFFFFF" android:pathData="M47,49 L67,59 L47,69 Z" />
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Orange fruit -->
+    <path
+        android:fillColor="#FF9F1C"
+        android:pathData="M54,36
+            C68,36 77,46 77,59
+            C77,72 67,81 54,81
+            C41,81 31,72 31,59
+            C31,46 40,36 54,36 Z" />
+
+    <!-- Fruit highlight -->
+    <path
+        android:fillColor="#FFD166"
+        android:pathData="M36,51
+            C39,44 45,40 52,40
+            C45,43 40,47 36,51 Z" />
+
+    <!-- Leaf -->
+    <path
+        android:fillColor="#8FE3B0"
+        android:pathData="M55,35
+            C56,26 63,22 74,23
+            C73,32 66,37 55,35 Z" />
+
+    <!-- Leaf detail -->
+    <path
+        android:fillColor="#45C486"
+        android:pathData="M55,35
+            C60,31 66,27 74,23
+            C73,32 66,37 55,35 Z" />
+
+    <!-- Play button -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M47,49 L67,59 L47,69 Z" />
+
 </vector>
