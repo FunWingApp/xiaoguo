@@ -1,9 +1,21 @@
 package com.hongguo.api.util;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+
 import com.hongguo.api.playback.AndroidPlaybackProfile;
 import com.hongguo.api.playback.MobilePlayerV5;
 import com.hongguo.api.playback.UpstreamVideoTab;
 import com.hongguo.api.service.AppSource;
+
+import org.junit.After;
+import org.junit.Test;
+
 import java.io.InterruptedIOException;
 import java.net.SocketException;
 import java.net.URI;
@@ -12,10 +24,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import org.junit.After;
-import org.junit.Test;
-
-import static org.junit.Assert.*;
 
 public class NativePlaybackRequestsTest {
     private static final String PRELOAD_REPLY = "{\"code\":0,\"data\":{\"1004\":{\"1234\":{\"video_model\":{"

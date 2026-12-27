@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.hongguo.api.service;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
+
 import com.hongguo.api.playback.MobilePlayerV5;
 import com.hongguo.api.playback.MobilePlayerV5.AlbumRoute;
 import com.hongguo.api.util.Config;
 import com.hongguo.api.util.Json;
+
 import org.json.JSONObject;
 import org.junit.After;
 import org.junit.Before;
@@ -17,8 +22,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.GZIPInputStream;
-
-import static org.junit.Assert.*;
 
 public class CreatorAlbumPlaybackTest {
     private static final String CHILD = "18446744073709551615";

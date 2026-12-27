@@ -1,10 +1,11 @@
 package com.hongguo.api.util;
 
-import javax.crypto.Cipher;
-import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Base64;
+
+import javax.crypto.Cipher;
+import javax.crypto.spec.SecretKeySpec;
 
 /** 摘要与对称加密工具（对应 Node 的 crypto 模块用法）。 */
 public final class Crypto {

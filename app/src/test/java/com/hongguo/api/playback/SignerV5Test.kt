@@ -3,7 +3,10 @@ package com.hongguo.api.playback
 
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONArray
-import org.junit.Assert.*
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class SignerV5Test {

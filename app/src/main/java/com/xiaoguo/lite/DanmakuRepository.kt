@@ -8,6 +8,7 @@ import com.hongguo.api.playback.AndroidPlaybackProfile
 import com.hongguo.api.playback.Signer
 import com.hongguo.api.playback.VendorConstants
 import com.hongguo.api.service.AppSource
+import com.xiaoguo.lite.DanmakuRepository.Companion.IDENTITY_COMPARE_MAX
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request

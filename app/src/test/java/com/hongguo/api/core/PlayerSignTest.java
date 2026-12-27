@@ -1,13 +1,13 @@
 package com.hongguo.api.core;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
 import org.junit.Test;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Map;
-
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
 
 /** 固定输入与 GPL 上游（LiuWQ0809/hongguo-android e73ed41）的播放器签名逐字节对照。 */
 public class PlayerSignTest {

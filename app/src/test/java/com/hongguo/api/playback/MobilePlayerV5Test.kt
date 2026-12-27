@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.hongguo.api.playback
 
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.util.zip.GZIPInputStream
-import org.json.JSONObject
-import org.junit.Assert.*
-import org.junit.Test
 
 class MobilePlayerV5Test {
     @Test fun legacyMedusaDeviceFieldsFollowTheSuppliedProfile() {

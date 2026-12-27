@@ -1,15 +1,16 @@
 package com.hongguo.api.service;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+
 import com.hongguo.api.util.Json;
+
 import org.junit.Test;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Map;
-
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertThrows;
-import static org.junit.Assert.assertTrue;
 
 /** 单集接口嵌套模型的三种形态（同步自 LiuWQ0809/hongguo-android b3d9423）及直接返回的模型。 */
 public class SinglePlaybackResponseTest {

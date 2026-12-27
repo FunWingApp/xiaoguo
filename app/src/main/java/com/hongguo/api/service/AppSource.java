@@ -4,20 +4,19 @@ import android.media.MediaCodecInfo;
 import android.media.MediaCodecList;
 import android.media.MediaFormat;
 import android.os.Build;
+
 import androidx.annotation.RequiresApi;
-import com.hongguo.api.playback.AndroidPlaybackProfile;
+
 import com.hongguo.api.core.PlayerSign;
 import com.hongguo.api.core.PureSign;
 import com.hongguo.api.core.Spade;
+import com.hongguo.api.playback.AndroidPlaybackProfile;
 import com.hongguo.api.playback.MobilePlayerV5;
 import com.hongguo.api.playback.UpstreamVideoTab;
 import com.hongguo.api.util.Crypto;
 import com.hongguo.api.util.Http;
 import com.hongguo.api.util.Json;
 
-import javax.crypto.Cipher;
-import javax.crypto.spec.IvParameterSpec;
-import javax.crypto.spec.SecretKeySpec;
 import java.io.File;
 import java.io.IOException;
 import java.io.InterruptedIOException;
@@ -34,6 +33,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.TimeUnit;
+
+import javax.crypto.Cipher;
+import javax.crypto.spec.IvParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
 
 /**
  * App 取直链，移植自 jackotom/hongguo-drama 的 src/native/app-source.js。

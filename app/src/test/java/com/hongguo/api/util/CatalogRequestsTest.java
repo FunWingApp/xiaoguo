@@ -1,5 +1,9 @@
 package com.hongguo.api.util;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+
 import com.hongguo.api.core.Safeguards;
 import com.hongguo.api.service.Client;
 
@@ -14,8 +18,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
-
-import static org.junit.Assert.*;
 
 public class CatalogRequestsTest {
     @BeforeClass public static void initialize() {

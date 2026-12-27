@@ -1,15 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.hongguo.api.service;
 
-import com.hongguo.api.util.Crypto;
 import com.hongguo.api.playback.AndroidPlaybackProfile;
+import com.hongguo.api.util.Crypto;
 import com.hongguo.api.util.Http;
 import com.hongguo.api.util.Json;
 import com.hongguo.api.util.Log;
 
-import javax.crypto.Cipher;
-import javax.crypto.spec.IvParameterSpec;
-import javax.crypto.spec.SecretKeySpec;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
@@ -30,6 +27,10 @@ import java.util.UUID;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.regex.Pattern;
 import java.util.zip.GZIPOutputStream;
+
+import javax.crypto.Cipher;
+import javax.crypto.spec.IvParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
 
 /**
  * 匿名播放设备注册：播放接口 multi_video_model/v1 自 2026-10-27 起校验设备身份。

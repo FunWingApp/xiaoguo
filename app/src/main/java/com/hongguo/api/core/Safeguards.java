@@ -1,8 +1,7 @@
 package com.hongguo.api.core;
 
-import com.hongguo.api.util.Json;
 import com.hongguo.api.util.Config;
-import com.hongguo.api.util.Log;
+import com.hongguo.api.util.Json;
 
 import java.security.SecureRandom;
 import java.util.ArrayList;

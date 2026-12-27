@@ -7,11 +7,11 @@ import android.net.nsd.NsdServiceInfo
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import org.json.JSONObject
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import kotlin.concurrent.thread
-import org.json.JSONObject
 
 /**
  * "Send to TV" over the home network. Only a show id, title, cover and position travel; the TV

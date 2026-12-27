@@ -1,8 +1,16 @@
 package com.hongguo.api.media;
 
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
 import com.hongguo.api.core.Mp4;
 import com.hongguo.api.service.Stream;
 import com.hongguo.api.util.Config;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -22,8 +30,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-
-import static org.junit.Assert.*;
 
 /** Local synthetic media only: no upstream requests, identities, or content are used. */
 public class StreamMediaTest {

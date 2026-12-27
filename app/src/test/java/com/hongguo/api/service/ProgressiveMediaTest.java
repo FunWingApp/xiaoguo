@@ -1,9 +1,19 @@
 package com.hongguo.api.service;
 
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
 import com.hongguo.api.core.Mp4;
 import com.hongguo.api.core.Mp4Progressive;
-import com.hongguo.api.util.Crypto;
 import com.hongguo.api.util.Config;
+import com.hongguo.api.util.Crypto;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -29,8 +39,6 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
-
-import static org.junit.Assert.*;
 
 /** Deterministic fake HTTP Range only: no upstream media, identities or network. */
 public class ProgressiveMediaTest {

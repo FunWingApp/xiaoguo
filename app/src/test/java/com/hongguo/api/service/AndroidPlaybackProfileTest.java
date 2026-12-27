@@ -1,9 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.hongguo.api.service;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+
 import com.hongguo.api.playback.AndroidPlaybackProfile;
 import com.hongguo.api.playback.MobilePlayerV5;
 import com.hongguo.api.util.Json;
+
+import org.junit.After;
+import org.junit.Test;
+
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
@@ -12,12 +21,10 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Map;
 import java.util.zip.GZIPInputStream;
+
 import javax.crypto.Cipher;
 import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
-import org.junit.After;
-import org.junit.Test;
-import static org.junit.Assert.*;
 
 /** Offline cross-route contract; no real identity or upstream connection. */
 public class AndroidPlaybackProfileTest {

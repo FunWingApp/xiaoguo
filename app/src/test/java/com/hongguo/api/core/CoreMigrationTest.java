@@ -1,5 +1,12 @@
 package com.hongguo.api.core;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
 import com.hongguo.api.service.AppSource;
 import com.hongguo.api.service.Client;
 import com.hongguo.api.util.Config;
@@ -7,17 +14,17 @@ import com.hongguo.api.util.Crypto;
 import com.hongguo.api.util.Http;
 import com.hongguo.api.util.Json;
 import com.hongguo.api.util.Log;
+
 import org.junit.BeforeClass;
 import org.junit.Test;
+
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.PrintStream;
-import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import static org.junit.Assert.*;
 
 /** Offline regression coverage for the independent Android core. No upstream requests. */
 public class CoreMigrationTest {

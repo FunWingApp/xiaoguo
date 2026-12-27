@@ -12,8 +12,6 @@ import com.hongguo.api.service.Client
 import com.hongguo.api.service.ProgressiveMedia
 import com.hongguo.api.service.Stream
 import com.hongguo.api.util.Json
-import java.io.IOException
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -24,6 +22,8 @@ import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
+import java.io.IOException
+import java.util.concurrent.TimeUnit
 
 data class Show(val id: String, val title: String, val cover: String, val count: Int = 0)
 data class Episode(val id: String, val index: Int, val albumId: String = "")

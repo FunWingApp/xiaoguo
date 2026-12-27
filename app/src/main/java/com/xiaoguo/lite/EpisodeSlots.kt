@@ -5,7 +5,6 @@ package com.xiaoguo.lite
 import android.os.SystemClock
 import android.util.Log
 import com.hongguo.api.service.ProgressiveMedia
-import kotlin.concurrent.thread
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -17,6 +16,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
+import kotlin.concurrent.thread
 
 private const val WARM_BYTES = 512L * 1024
 private const val KEEP_MS = 2 * 60_000L

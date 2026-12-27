@@ -6,7 +6,6 @@ import com.hongguo.api.core.PlayerSign
 import com.hongguo.api.playback.AndroidPlaybackProfile
 import com.hongguo.api.playback.Signer
 import com.hongguo.api.service.PlaybackDevice
-import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -14,6 +13,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
+import java.io.IOException
 
 data class Comment(val id: String, val author: String, val text: String, val likes: Int)
 data class CommentPage(val comments: List<Comment>, val cursor: String?)
