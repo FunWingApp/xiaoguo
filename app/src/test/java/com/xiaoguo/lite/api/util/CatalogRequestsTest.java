@@ -20,13 +20,15 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class CatalogRequestsTest {
-    @BeforeClass public static void initialize() {
+    @BeforeClass
+    public static void initialize() {
         Config.initialize("{\"upstream\":{\"api_host\":\"example.invalid\"}}",
                 new File(System.getProperty("java.io.tmpdir"), "hongguo-catalog-test").getAbsolutePath(),
                 "1234567890123456");
     }
 
-    @After public void restoreTransport() {
+    @After
+    public void restoreTransport() {
         Http.transportForTest = null;
     }
 
@@ -47,7 +49,8 @@ public class CatalogRequestsTest {
                 + "{\"vid\":18446744073709551615,\"vid_index\":1}]}}";
     }
 
-    @Test public void homeRatingsReadOneBatchAndDoNotRequestEpisodesForAlbums() throws Exception {
+    @Test
+    public void homeRatingsReadOneBatchAndDoNotRequestEpisodesForAlbums() throws Exception {
         AtomicInteger calls = new AtomicInteger();
         Http.transportForTest = request -> {
             calls.incrementAndGet();
@@ -67,7 +70,8 @@ public class CatalogRequestsTest {
         assertEquals(1, calls.get());
     }
 
-    @Test public void emptyDetailRecoversAndOnlySuccessfulEpisodesAreCached() throws Exception {
+    @Test
+    public void emptyDetailRecoversAndOnlySuccessfulEpisodesAreCached() throws Exception {
         AtomicInteger calls = new AtomicInteger();
         Http.transportForTest = request -> {
             assertDetail(request, "81001");
@@ -80,7 +84,8 @@ public class CatalogRequestsTest {
         assertEquals(2, calls.get());
     }
 
-    @Test public void emptyDetailStopsAfterThreeAttemptsWithoutUsingWebsitePreviews() {
+    @Test
+    public void emptyDetailStopsAfterThreeAttemptsWithoutUsingWebsitePreviews() {
         AtomicInteger calls = new AtomicInteger();
         Http.transportForTest = request -> {
             assertDetail(request, "81002");
@@ -91,7 +96,8 @@ public class CatalogRequestsTest {
         assertEquals(3, calls.get());
     }
 
-    @Test public void batchUsesTheSameEndpointAndPopulatesSingleSeriesCache() throws Exception {
+    @Test
+    public void batchUsesTheSameEndpointAndPopulatesSingleSeriesCache() throws Exception {
         AtomicInteger calls = new AtomicInteger();
         Http.transportForTest = request -> {
             assertDetail(request, "81003,81004");
@@ -105,7 +111,8 @@ public class CatalogRequestsTest {
         assertEquals(1, calls.get());
     }
 
-    @Test public void emptySearchReturnsNoResultsWithoutRequestingWebsite() throws Exception {
+    @Test
+    public void emptySearchReturnsNoResultsWithoutRequestingWebsite() throws Exception {
         Http.transportForTest = request -> {
             assertEquals("/reading/bookapi/search/tab/v", URI.create(request.url).getPath());
             return json("{\"code\":0,\"search_tabs\":[]}");
@@ -113,7 +120,8 @@ public class CatalogRequestsTest {
         assertTrue(Client.search("无结果测试", 20).isEmpty());
     }
 
-    @Test public void creatorAlbumUsesItsOwnDetailAndRetainsGoodCacheOnPartialRefresh() throws Exception {
+    @Test
+    public void creatorAlbumUsesItsOwnDetailAndRetainsGoodCacheOnPartialRefresh() throws Exception {
         AtomicInteger calls = new AtomicInteger();
         Http.transportForTest = request -> {
             int number = calls.incrementAndGet();
@@ -145,7 +153,8 @@ public class CatalogRequestsTest {
         assertEquals(4, calls.get());
     }
 
-    @Test public void disabledCreatorAlbumIsNotRequestedOrRetried() {
+    @Test
+    public void disabledCreatorAlbumIsNotRequestedOrRetried() {
         AtomicInteger calls = new AtomicInteger();
         Http.transportForTest = request -> {
             assertDetail(request, "81007");

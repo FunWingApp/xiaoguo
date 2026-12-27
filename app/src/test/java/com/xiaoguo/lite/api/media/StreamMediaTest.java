@@ -31,23 +31,29 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-/** Local synthetic media only: no upstream requests, identities, or content are used. */
+/**
+ * Local synthetic media only: no upstream requests, identities, or content are used.
+ */
 public class StreamMediaTest {
     private Path root;
 
-    @Before public void setup() throws Exception {
+    @Before
+    public void setup() throws Exception {
         root = Files.createTempDirectory("hongguo-media-test-");
         Config.initialize("{}", root.toString(), "1000000000000000");
     }
 
-    @After public void teardown() throws Exception {
+    @After
+    public void teardown() throws Exception {
         Thread.interrupted();
         if (root != null) try (java.util.stream.Stream<Path> paths = Files.walk(root)) {
-            for (Path p : paths.sorted(Comparator.reverseOrder()).toArray(Path[]::new)) Files.deleteIfExists(p);
+            for (Path p : paths.sorted(Comparator.reverseOrder()).toArray(Path[]::new))
+                Files.deleteIfExists(p);
         }
     }
 
-    @Test public void publishesCompletePlayableAndReusesOnlyFinalName() throws Exception {
+    @Test
+    public void publishesCompletePlayableAndReusesOnlyFinalName() throws Exception {
         byte[] media = plainFixture();
         Path out = output();
         List<String> stages = new ArrayList<>();
@@ -63,7 +69,8 @@ public class StreamMediaTest {
         assertNoTemporaryFiles();
     }
 
-    @Test public void exactQualityCacheIgnoresAutomaticAndOlderMinimumQualityFiles() throws Exception {
+    @Test
+    public void exactQualityCacheIgnoresAutomaticAndOlderMinimumQualityFiles() throws Exception {
         Path dir = Files.createDirectories(output().getParent());
         Path legacy = Files.write(dir.resolve("123_best.play.mp4"), new byte[]{1});
         assertNull(Stream.cachedPath("123", ""));
@@ -77,14 +84,16 @@ public class StreamMediaTest {
         assertEquals(output().toString(), Stream.cachedPath("123", ""));
     }
 
-    @Test public void truncatedDownloadNeverBecomesCacheHit() throws Exception {
+    @Test
+    public void truncatedDownloadNeverBecomesCacheHit() throws Exception {
         byte[] media = plainFixture();
         List<String> stages = new ArrayList<>();
         try (OneResponse origin = new OneResponse(media, media.length + 25)) {
             try {
                 prepare(origin.url(), output(), false, progress(stages, false));
                 fail("truncated media must fail");
-            } catch (IOException expected) { }
+            } catch (IOException expected) {
+            }
         }
         assertFalse(Files.exists(output()));
         assertNull(Stream.cachedPath("123", "best"));
@@ -92,34 +101,39 @@ public class StreamMediaTest {
         assertNoTemporaryFiles();
     }
 
-    @Test public void cancellationCleansIntermediatesAndDoesNotPublish() throws Exception {
+    @Test
+    public void cancellationCleansIntermediatesAndDoesNotPublish() throws Exception {
         byte[] media = plainFixture();
         List<String> stages = new ArrayList<>();
         try (OneResponse origin = new OneResponse(media, media.length)) {
             try {
                 prepare(origin.url(), output(), false, progress(stages, true));
                 fail("cancelled media must fail");
-            } catch (IOException expected) { }
+            } catch (IOException expected) {
+            }
         }
         assertFalse(Files.exists(output()));
         assertFalse(stages.contains("ready"));
         assertNoTemporaryFiles();
     }
 
-    @Test public void invalidEncryptedTrackCannotLeaveCiphertextInPlayableCache() throws Exception {
+    @Test
+    public void invalidEncryptedTrackCannotLeaveCiphertextInPlayableCache() throws Exception {
         byte[] media = plainFixture();
         try (OneResponse origin = new OneResponse(media, media.length)) {
             try {
                 prepare(origin.url(), output(), true, null);
                 fail("an invalid synthetic key must fail");
-            } catch (IOException expected) { }
+            } catch (IOException expected) {
+            }
         }
         assertFalse(Files.exists(output()));
         assertNull(Stream.cachedPath("123", "best"));
         assertNoTemporaryFiles();
     }
 
-    @Test public void rawAndPartialFilesAreNeverRecognizedAsComplete() throws Exception {
+    @Test
+    public void rawAndPartialFilesAreNeverRecognizedAsComplete() throws Exception {
         Path dir = output().getParent();
         Files.createDirectories(dir);
         for (String suffix : new String[]{".mp4", ".raw.mp4", ".play.tmp", ".enc.tmp"}) {
@@ -128,18 +142,23 @@ public class StreamMediaTest {
         assertNull(Stream.cachedPath("123", "best"));
     }
 
-    @Test public void interruptedCallerStopsBeforeResolvingUpstream() throws Exception {
+    @Test
+    public void interruptedCallerStopsBeforeResolvingUpstream() throws Exception {
         Thread.currentThread().interrupt();
         try {
             Stream.prepare("123", "best", null);
             fail("interrupted caller must stop");
         } catch (java.io.InterruptedIOException expected) {
             assertTrue(Thread.currentThread().isInterrupted());
-        } finally { Thread.interrupted(); }
+        } finally {
+            Thread.interrupted();
+        }
         assertNull(Stream.cachedPath("123", "best"));
     }
 
-    private Path output() { return root.resolve("stream-cache").resolve("123_best.resolution.play.mp4"); }
+    private Path output() {
+        return root.resolve("stream-cache").resolve("123_best.resolution.play.mp4");
+    }
 
     private void assertNoTemporaryFiles() throws IOException {
         try (java.util.stream.Stream<Path> files = Files.list(output().getParent())) {
@@ -150,11 +169,16 @@ public class StreamMediaTest {
     private static Stream.Progress progress(List<String> stages, boolean cancelDuringDownload) {
         return new Stream.Progress() {
             boolean cancelled;
+
             public void update(String stage, long done, long total) {
                 stages.add(stage);
-                if (cancelDuringDownload && "downloading".equals(stage) && done > 0) cancelled = true;
+                if (cancelDuringDownload && "downloading".equals(stage) && done > 0)
+                    cancelled = true;
             }
-            public boolean isCancelled() { return cancelled; }
+
+            public boolean isCancelled() {
+                return cancelled;
+            }
         };
     }
 
@@ -165,8 +189,9 @@ public class StreamMediaTest {
         track.spadeA = "AA=="; // deliberately invalid synthetic data
         Method method = Stream.class.getDeclaredMethod("prepareTrack", Stream.VideoTrack.class, Path.class, Stream.Progress.class);
         method.setAccessible(true);
-        try { return (String) method.invoke(null, track, out, progress); }
-        catch (InvocationTargetException e) {
+        try {
+            return (String) method.invoke(null, track, out, progress);
+        } catch (InvocationTargetException e) {
             if (e.getCause() instanceof Exception) throw (Exception) e.getCause();
             throw e;
         }
@@ -191,11 +216,14 @@ public class StreamMediaTest {
         return Files.readAllBytes(plain);
     }
 
-    /** One response from a loopback socket, so HTTP tests also run without desktop HTTP-server modules. */
+    /**
+     * One response from a loopback socket, so HTTP tests also run without desktop HTTP-server modules.
+     */
     private static final class OneResponse implements AutoCloseable {
         final ServerSocket server;
         final Thread thread;
         volatile Throwable failure;
+
         OneResponse(byte[] bytes, int declaredLength) throws IOException {
             server = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"));
             thread = new Thread(() -> {
@@ -203,17 +231,24 @@ public class StreamMediaTest {
                     socket.setSoTimeout(3000);
                     BufferedReader reader = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
                     String line;
-                    while ((line = reader.readLine()) != null && !line.isEmpty()) { }
+                    while ((line = reader.readLine()) != null && !line.isEmpty()) {
+                    }
                     OutputStream out = socket.getOutputStream();
                     out.write(("HTTP/1.1 200 OK\r\nContent-Length: " + declaredLength + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
                     out.write(bytes);
                     out.flush();
-                } catch (Throwable e) { if (!server.isClosed()) failure = e; }
+                } catch (Throwable e) {
+                    if (!server.isClosed()) failure = e;
+                }
             }, "synthetic-media-origin");
             thread.setDaemon(true);
             thread.start();
         }
-        String url() { return "http://127.0.0.1:" + server.getLocalPort() + "/fixture.mp4"; }
+
+        String url() {
+            return "http://127.0.0.1:" + server.getLocalPort() + "/fixture.mp4";
+        }
+
         public void close() throws Exception {
             server.close();
             thread.join(4000);

@@ -9,7 +9,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class Sm3BytesTest {
-    @Test fun sm3MatchesStandardGbt32905Vectors() {
+    @Test
+    fun sm3MatchesStandardGbt32905Vectors() {
         // GB/T 32905-2016 Appendix A.1 ("abc")
         assertEquals(
             "66c7f0f462eeedd9d1f2d46bdc10e4e24167c4875cf2f7a2297da02b8f4ba8e0",
@@ -27,7 +28,8 @@ class Sm3BytesTest {
         )
     }
 
-    @Test fun base64HandlesStandardUrlSafeUnpaddedAndWhitespace() {
+    @Test
+    fun base64HandlesStandardUrlSafeUnpaddedAndWhitespace() {
         val raw = byteArrayOf(0xfb.toByte(), 0xff.toByte(), 0xfe.toByte(), 0x01, 0x02)
         val encoded = raw.base64()
         assertArrayEquals(raw, decode64(encoded))

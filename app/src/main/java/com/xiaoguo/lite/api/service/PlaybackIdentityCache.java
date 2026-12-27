@@ -13,7 +13,9 @@ import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.Map;
 
-/** App-private storage for a single anonymous device identity. */
+/**
+ * App-private storage for a single anonymous device identity.
+ */
 final class PlaybackIdentityCache {
     static final String FILE_NAME = "playback-identity-v2.json";
     private static final int MAX_BYTES = 16 * 1024;
@@ -36,7 +38,7 @@ final class PlaybackIdentityCache {
     }
 
     PlaybackIdentityCache(File directory, String fileName, AndroidPlaybackProfile.Hardware hardware,
-            boolean preserveStoredHardware) {
+                          boolean preserveStoredHardware) {
         file = directory == null ? null : directory.toPath().resolve(fileName);
         this.hardware = hardware;
         this.preserveStoredHardware = preserveStoredHardware;
@@ -84,7 +86,8 @@ final class PlaybackIdentityCache {
     }
 
     private synchronized void register(long started, PlaybackDevice.Identity registered, long timestamp) {
-        if (generation != started || (!preserveStoredHardware && !hardware.equals(registered.hardware))) return;
+        if (generation != started || (!preserveStoredHardware && !hardware.equals(registered.hardware)))
+            return;
         current = registered;
         registeredAtMillis = timestamp;
         generation++;
@@ -166,7 +169,8 @@ final class PlaybackIdentityCache {
             if (temporary != null) {
                 try {
                     Files.deleteIfExists(temporary);
-                } catch (IOException | SecurityException ignored) { }
+                } catch (IOException | SecurityException ignored) {
+                }
             }
         }
     }

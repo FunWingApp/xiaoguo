@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+
     <style name="Theme.Lite" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">#0E1513</item>
         <item name="android:colorAccent">#FF9F1C</item>

@@ -14,29 +14,30 @@ import java.util.Map;
 
 /**
  * 红果 App 接口签名，纯 Java 实现（不再依赖 unidbg + libmetasec_ml.so）。
- *
+ * <p>
  * 移植自 jackotom/hongguo-drama 的 src/native/app-source.js（GPL-3.0，
  * 其签名与 spade 算法改编自 woshishiq1/drpys，经 N3urda/hongguoTV 传递）。
  * 原实现用 unidbg 在 x86 上模拟 ARM64 so 计算同样的六个签名头；
  * 此处按同一算法直接计算，字节级对齐：
- *
- *   x-gorgon  : RC4 变体 + 位旋转/位反转后处理
- *   x-khronos : 秒级时间戳
- *   x-ladon   : be32(khronos) 的 base64
- *   x-argus   : le32(khronos) 的 base64
- *   x-helios  : md5 -> 64 位字表 -> 类 Feistel 变换的 base64
- *   x-medusa  : sm3(query) + md5(body) 经 hashF13 分支 -> protobuf 消息
- *               -> xmxor 混淆 -> 逆序 -> 异或 -> AesV3 加密的 base64
- *
+ * <p>
+ * x-gorgon  : RC4 变体 + 位旋转/位反转后处理
+ * x-khronos : 秒级时间戳
+ * x-ladon   : be32(khronos) 的 base64
+ * x-argus   : le32(khronos) 的 base64
+ * x-helios  : md5 -> 64 位字表 -> 类 Feistel 变换的 base64
+ * x-medusa  : sm3(query) + md5(body) 经 hashF13 分支 -> protobuf 消息
+ * -> xmxor 混淆 -> 逆序 -> 异或 -> AesV3 加密的 base64
+ * <p>
  * 用法：{@link #sign(String, byte[])} 传入完整 URL（含 query）与请求体，
  * 返回需要合并进请求头的签名字段。
- *
+ * <p>
  * 注意：签名对 query 字节级敏感，URL 必须与最终发出的请求完全一致
  * （本类只读 url 的 '?' 之后部分做 sm3，因此调用方传入什么就签什么）。
  */
 public final class PureSign {
 
-    private PureSign() {}
+    private PureSign() {
+    }
 
     private static final SecureRandom RND = new SecureRandom();
 
@@ -52,17 +53,23 @@ public final class PureSign {
         return (x >>> k) | (x << ((32 - k) & 31));
     }
 
-    /** 8 位循环左移。 */
+    /**
+     * 8 位循环左移。
+     */
     private static int rotl8(int x) {
         return ((x << 4) | (x >>> 4)) & 255;
     }
 
-    /** 8 位循环左移 3 位（xmxor 专用，与 rotl8 的移位数不同）。 */
+    /**
+     * 8 位循环左移 3 位（xmxor 专用，与 rotl8 的移位数不同）。
+     */
     private static int rotl8_3(int x) {
         return ((x << 3) | (x >>> 5)) & 255;
     }
 
-    /** 反转一个字节的 8 个位。 */
+    /**
+     * 反转一个字节的 8 个位。
+     */
     private static int reverseBits(int value) {
         int r = 0;
         for (int i = 0; i < 8; i++) r = (r << 1) | ((value >> i) & 1);
@@ -169,7 +176,9 @@ public final class PureSign {
         return value < 0 ? ((-value) * 2 - 1) : value * 2;
     }
 
-    /** 单个 protobuf 字段。type: string/bytes/message/float/sint/int。 */
+    /**
+     * 单个 protobuf 字段。type: string/bytes/message/float/sint/int。
+     */
     private static byte[] protoField(long tag, Object value, String type) {
         if (value == null) return new byte[0];
         if ("string".equals(type) && "".equals(value)) return new byte[0];
@@ -197,7 +206,9 @@ public final class PureSign {
         return concat(head, body);
     }
 
-    /** proto([[tag, value, type], ...]) 的紧凑写法。 */
+    /**
+     * proto([[tag, value, type], ...]) 的紧凑写法。
+     */
     private static byte[] proto(Object[][] fields) {
         List<byte[]> parts = new ArrayList<>();
         for (Object[] f : fields) {
@@ -209,7 +220,9 @@ public final class PureSign {
 
     // ==================== hashF13 家族 ====================
 
-    /** getIv：按字节奇偶交替混合的 32 位状态机。 */
+    /**
+     * getIv：按字节奇偶交替混合的 32 位状态机。
+     */
     private static int getIv(int iv, byte[] data) {
         int value = iv;
         for (int i = 0; i < data.length; i++) {
@@ -223,13 +236,15 @@ public final class PureSign {
         return value;
     }
 
-    /** sumMd5：取前 12 字节的固定轮混淆，末位或 4 再异或 0x1000000。 */
+    /**
+     * sumMd5：取前 12 字节的固定轮混淆，末位或 4 再异或 0x1000000。
+     */
     private static int sumMd5(byte[] data) {
         int check = 0x20220420;
         for (int i = 0; i < 12; i++) {
             int temp = (i & 1) == 0 ? ((check >>> 3) ^ check) : ((check >>> 5) ^ check);
             check = (i & 1) == 0 ? ((data[i] & 0xFF) ^ (check << 7))
-                                 : ((data[i] & 0xFF) | (check << 11));
+                    : ((data[i] & 0xFF) | (check << 11));
             if ((i & 1) != 0) check = ~check;
             check = (check ^ temp);
         }
@@ -248,25 +263,25 @@ public final class PureSign {
 
     private static final byte[] BRANCH2_ORDERS = Crypto.unhex(
             "0f0704000908030a060b050d0e010c02"
-            + "0f05080c0009020103070e060b0a0d04"
-            + "060500070c000a04080f010b0d09020e"
-            + "060b02050403080101070a000d0c090e"
-            + "0d070e0f0b0208030c0509010004060a"
-            + "0d0902060f0b0a040807000c0503010e"
-            + "0c090f07060f030e020d0405010b0a00"
-            + "0c050a090e0802040407030f01060b00"
-            + "0b0f0408020a0700090d06010e03050c"
-            + "0b060a0508020c03070f0e090d000104"
-            + "0906080f050800040a0b030d01020c0e"
-            + "090d0c0604070a03030f00080105020e"
-            + "01000d0f090a0b0e0402080703060c05"
-            + "01080a0c0f0905060b000304020e070d"
-            + "04080f000c0f0e0d0a01060207090503"
-            + "040205080d0b0a0606000e0f070c0903"
-            + "0a08040f000b01060d0c0709030e0502"
-            + "0a070b050f00020e0108030d0c060904"
-            + "0d070f08050f06040b0a0e0c09000203"
-            + "0d0c020704010b0e0e08060f09050003");
+                    + "0f05080c0009020103070e060b0a0d04"
+                    + "060500070c000a04080f010b0d09020e"
+                    + "060b02050403080101070a000d0c090e"
+                    + "0d070e0f0b0208030c0509010004060a"
+                    + "0d0902060f0b0a040807000c0503010e"
+                    + "0c090f07060f030e020d0405010b0a00"
+                    + "0c050a090e0802040407030f01060b00"
+                    + "0b0f0408020a0700090d06010e03050c"
+                    + "0b060a0508020c03070f0e090d000104"
+                    + "0906080f050800040a0b030d01020c0e"
+                    + "090d0c0604070a03030f00080105020e"
+                    + "01000d0f090a0b0e0402080703060c05"
+                    + "01080a0c0f0905060b000304020e070d"
+                    + "04080f000c0f0e0d0a01060207090503"
+                    + "040205080d0b0a0606000e0f070c0903"
+                    + "0a08040f000b01060d0c0709030e0502"
+                    + "0a070b050f00020e0108030d0c060904"
+                    + "0d070f08050f06040b0a0e0c09000203"
+                    + "0d0c020704010b0e0e08060f09050003");
 
     private static int md5V3Step(int kind, int a, int b, int c, int d, int m, int shift, int constant) {
         int f;
@@ -277,15 +292,17 @@ public final class PureSign {
         return (b + rotl(a + f + m + constant, shift));
     }
 
-    /** MD5 变体：固定轮常量表 + 消息编排表驱动的 64 轮压缩。 */
+    /**
+     * MD5 变体：固定轮常量表 + 消息编排表驱动的 64 轮压缩。
+     */
     private static byte[] md5SumV3(byte[] message, int countV2, byte[] orders, int countV1) {
         int[] sv = new int[BRANCH2_SV.length];
         for (int i = 0; i < sv.length; i++) sv[i] = ror(BRANCH2_SV[i], countV1);
         int[] start = {ror(0x79e0f2fb, countV2), ror(0xc8b52570, countV2),
-                       ror(0xebc2f8cd, countV2), ror(0x7c104d93, countV2)};
+                ror(0xebc2f8cd, countV2), ror(0x7c104d93, countV2)};
         int endCount = (countV2 + 6) & 255;
         int[] end = {ror(0x19be4866, endCount), ror(0xe85986b4, endCount),
-                     ror(0xe19b326e, endCount), ror(0x71d1d7d4, endCount)};
+                ror(0xe19b326e, endCount), ror(0x71d1d7d4, endCount)};
         int[] m = new int[16];
         for (int i = 0; i < 16; i++) m[i] = le32(message, i * 4);
         int a = start[0], b = start[1], c = start[2], d = start[3];
@@ -340,7 +357,9 @@ public final class PureSign {
         return md5SumV3(input, countV2, orders, countV1);
     }
 
-    /** hashF13：按 iv 低 4 位选分支（0 为主分支，1 不被服务端接受，2 为备用变体）。 */
+    /**
+     * hashF13：按 iv 低 4 位选分支（0 为主分支，1 不被服务端接受，2 为备用变体）。
+     */
     private static byte[] hashF13(byte[] querySm3, byte[] bodyMd5, byte[] tsBytes, long khronos) {
         int iv = getIv(getIv(getIv(0x20230928, querySm3), bodyMd5), tsBytes);
         int low = iv & 15;
@@ -371,7 +390,8 @@ public final class PureSign {
         int[] seed = {0xfa, 0x45, 0x61, 0xd7};
         // JS: Buffer.from(seed.map(...)) —— seed 仅 4 个元素，pad 为 4 字节
         byte[] pad = new byte[seed.length];
-        for (int i = 0; i < seed.length; i++) pad[i] = (byte) (((seed[i] | (seed[i] << 8)) >> n0) & 255);
+        for (int i = 0; i < seed.length; i++)
+            pad[i] = (byte) (((seed[i] | (seed[i] << 8)) >> n0) & 255);
         byte[] data = concat(querySm3, bodyMd5, tsBytes, pad, Crypto.unhex("00000000000001a0"));
 
         int[] di = new int[(data.length / 4) + 112 + 16];
@@ -431,7 +451,9 @@ public final class PureSign {
 
     // ==================== x-gorgon ====================
 
-    /** RC4 变体（KSA 只赋值不交换，PRGA 异或 s[(y+y)&255]）。 */
+    /**
+     * RC4 变体（KSA 只赋值不交换，PRGA 异或 s[(y+y)&255]）。
+     */
     private static byte[] rc4Gorgon(byte[] data, int[] key) {
         int[] s = new int[256];
         for (int i = 0; i < 256; i++) s[i] = i;
@@ -476,7 +498,9 @@ public final class PureSign {
     private static final byte[] SBOX = Base64.getDecoder().decode(
             "+n0Ia5xZs0sEXznQOEqRmQBnpiCf9U2Ccybu3xhmgzOAAxn72f6uqqmwUsYL83klTni0NqxdGieeiNu9PGPsSRXBMB/cuFbUbM3KCUPINaPvHvSW0vwOcnuUhNHqRVpiAj/TEoE0K91+5ijypUYTATsh9mE3KSoN7Yyvv51cuyR2D3XkU4nhmI2xmmVwT1RMWKtub4sjxAcRDLrPoKSO2AU9FLLadMPX577Wf95IFj6FkKFVt3dCIsmGUC4X+WQxLJvxbRxEaOPpqJOXyzJX6+Vxaq3AzMfF/WAdoi1Hp+JRaV56zgpBtpWP97mH4DoGEIq1+FvV8LyS/3wvwugbQOwb2r26mJEMsiuDQTRn+wrYdrVGBVlhI3WQhyrjUBVMrLF5667llUcEaPCGPVGLD8qO5LlO8hKCvA7V9+8oJc9bXelqVQLhM76T5/WtnT45JKji+hdX0HoNCDDWuKON/QeaxB5uImSX0h2wv0VmP2zd2yeApxHcpsVS+MC2yFwAc2B7oBkTqsk1SEvTpM2fmfMQREBUfin0Bh+iq6EvPPavhWI2IX9e3yAas7Tm/3KEj2UmlFp36kN4x0rMLBRrxuh0U/zUHM4xcAMYjJY4MonxOl/X+alpt2M3WMI7w3HLnpIBigtNiJu7T21v4P6lSd5WFgntnMEt7oF92XzRLkJbTcGmXepE/UVOG6E/0YnhfS+q26utWcuxzpooyeD2cDlK1/8w9d28VzsRjbLuALbmGlp8+d7EzS6Au7lMpZ+ECMZvQmzwJ+eLOpxR+2chdUExp8ogQyq3v9l68rX4jCwjg0+PYKAEEzcU4wHFY2ZcdIHfWL1okD3SszT0GZMyKdZJrg1L2AeerB4tC0C4crp2EHGo5FYdSP7lwkeR2ocmnR+Ia8CYviUJlzOjhRZef9xuVOn3qcjow3fQgivsAmKKkg4+sA8F8/GWeDiGNhg8JM8KtFPMYWWkx5TVFX5t73kiNRJqjlIGVXtGZFCV4gzt0xcDopuZ6xz8r9Rzafpf9ywev8jh8592gHFIqpStZPuJxmDDMrNN0uBE3V+oscdoIzTJbRJ/t+sVvqnReJOgDJKk10fjisJwqyZBmnmn2BSFj8BvVtCMEbkuPOKdzw7eA11GPs04Qw8zWtkaZWwiO/wwpojqN6K0jY5RnNZA7vn4hPSul+nKCkVnVwQvg1zVxcSCtqORmB9KrJaBbssbCQivGJVJfVTt+hYxOtq4ZvWl8f4QAQZ0zGPffCgl9s6yT4vlvIdpu4YhBwA25wtQWZsc6GJYGWHyvSdeuh3mmUI9DSq13Fsp8C1MU3tqc04/df9LoTUXVXI5INOw/e8C7Hd+5CvbkMEFnnrUUmskEw==");
 
-    /** AES 变体：S 盒按 khronos 选段、行/列换用查表、密钥扩展 12 组。 */
+    /**
+     * AES 变体：S 盒按 khronos 选段、行/列换用查表、密钥扩展 12 组。
+     */
     private static final class AesV3 {
         private final int wordSize;
         private final byte[] box;
@@ -577,7 +601,9 @@ public final class PureSign {
             return out;
         }
 
-        /** 加密：明文具化到 32 字节 -> CBC 两轮 -> 按 key 逐位回填源数据，末尾缀 key 末字节。 */
+        /**
+         * 加密：明文具化到 32 字节 -> CBC 两轮 -> 按 key 逐位回填源数据，末尾缀 key 末字节。
+         */
         byte[] encrypt(byte[] data, byte[] iv) {
             byte[] plaintext = new byte[32];
             for (int i = 0; i < 31; i++) {
@@ -621,7 +647,9 @@ public final class PureSign {
             if (idx >= 0 && idx < out.length) out[idx] = (byte) value;
         }
 
-        /** JS 语义：越界读返回 0（undefined 在位运算中等价于 0）。 */
+        /**
+         * JS 语义：越界读返回 0（undefined 在位运算中等价于 0）。
+         */
         private int src(byte[] data, int idx) {
             return idx < data.length ? (data[idx] & 0xFF) : 0;
         }
@@ -658,7 +686,9 @@ public final class PureSign {
 
     // ==================== xmxor / keyHash / medusa / helios ====================
 
-    /** xmxor：按 key 表逐字节混淆 + 三段尾部修正。 */
+    /**
+     * xmxor：按 key 表逐字节混淆 + 三段尾部修正。
+     */
     private static byte[] xmxor(byte[] data, byte[] key) {
         byte[] encoded = new byte[data.length];
         for (int i = 0; i < data.length; i++) {
@@ -689,7 +719,9 @@ public final class PureSign {
         return encoded;
     }
 
-    /** keyHash：signKey || le32(random) || signKey 的 SM3，附一个由 random 派生的 4 字节种子。 */
+    /**
+     * keyHash：signKey || le32(random) || signKey 的 SM3，附一个由 random 派生的 4 字节种子。
+     */
     private static byte[][] keyHash(byte[] signKey, int random) {
         byte[] hash = sm3(concat(signKey, le32(random), signKey));
         int d1 = (random >> 16) & 255;
@@ -705,7 +737,9 @@ public final class PureSign {
     private static final byte[] MEDUSA_MAGIC16 = Crypto.unhex("f7e85ffad7d7dc3bd62ac87057cf6118");
     private static final byte[] MEDUSA_MAGIC8 = Crypto.unhex("4001000000000000");
 
-    /** 进程级 nonce（18 随机字节的 base64url）。 */
+    /**
+     * 进程级 nonce（18 随机字节的 base64url）。
+     */
     private static final String PROCESS_NONCE =
             Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes(18));
     private static final long PROCESS_STARTED = System.currentTimeMillis();
@@ -716,7 +750,9 @@ public final class PureSign {
         return b;
     }
 
-    /** Device information follows the final query sent to the server. */
+    /**
+     * Device information follows the final query sent to the server.
+     */
     private static byte[] deviceProto(String deviceId, String query) {
         String model = AndroidPlaybackProfile.queryValue(query, "device_type");
         String brand = AndroidPlaybackProfile.queryValue(query, "device_brand");
@@ -733,7 +769,9 @@ public final class PureSign {
                 {34, brand}, {35, brand}, {36, brand}, {38, 31, "sint"}});
     }
 
-    /** 构造 x-medusa。 */
+    /**
+     * 构造 x-medusa。
+     */
     private static String buildMedusa(String url, byte[] body, long khronos,
                                       String deviceId, String version) {
         byte[] bodyMd5 = body != null && body.length > 0 ? md5(body) : new byte[16];
@@ -803,12 +841,16 @@ public final class PureSign {
                 new byte[]{(byte) (random & 255), (byte) ((random >> 8) & 255), 0, 1}, encrypted));
     }
 
-    /** helios：md5  ASCII 化 -> 64 位字表 -> 34 轮扩展 -> 分组类 Feistel。 */
+    /**
+     * helios：md5  ASCII 化 -> 64 位字表 -> 34 轮扩展 -> 分组类 Feistel。
+     */
     private static String helios(long khronos) {
         return helios(khronos, RND.nextInt());
     }
 
-    /** 测试钩子：可注入 random 的 helios（默认重载用 RND.nextInt()）。 */
+    /**
+     * 测试钩子：可注入 random 的 helios（默认重载用 RND.nextInt()）。
+     */
     static String helios(long khronos, int random) {
         byte[] digest = md5(concat(le32(random), "8662".getBytes(StandardCharsets.UTF_8)));
         StringBuilder hex = new StringBuilder(32);
@@ -864,7 +906,9 @@ public final class PureSign {
 
     // ==================== 分支判定与入口 ====================
 
-    /** 与 hashF13 相同的分支计算；branch==1 时服务端不认，调用方应抖动 _rticket 避开。 */
+    /**
+     * 与 hashF13 相同的分支计算；branch==1 时服务端不认，调用方应抖动 _rticket 避开。
+     */
     public static int branchOf(String url, byte[] body, long khronos) {
         byte[] bodyMd5 = body != null && body.length > 0 ? md5(body) : new byte[16];
         byte[] q = sm3(queryOf(url).getBytes(StandardCharsets.UTF_8));
@@ -891,7 +935,7 @@ public final class PureSign {
 
     /**
      * 与 {@link #sign(String, byte[])} 相同，但 khronos 由调用方指定。
-     *
+     * <p>
      * 用于 branch==1 抖动场景：调用方先用 {@link #branchOf} 判定当前 URL 是否会被
      * 服务端拒绝，规避时必须用同一个 khronos 重签，否则判定与签名会错位。
      */

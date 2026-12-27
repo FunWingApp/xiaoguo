@@ -13,7 +13,8 @@ internal object UpstreamVideoTab {
         fun evaluate(arguments: String, deadlineNanos: Long): String?
     }
 
-    @Volatile var engine: Engine? = null
+    @Volatile
+    var engine: Engine? = null
     private val number = Regex("[1-9][0-9]{0,29}")
     private val client = Regex("[a-zA-Z0-9_-]{1,128}")
     private val field = Regex("[a-z_][a-z_0-9]*")
@@ -22,10 +23,19 @@ internal object UpstreamVideoTab {
     /** A null result only permits the existing local builder before any network request. */
     @JvmStatic
     @Throws(InterruptedIOException::class)
-    fun request(episode: String, device: String, install: String, cdid: String, deadline: Long): MobilePlayerV5.TabRequest? {
+    fun request(
+        episode: String,
+        device: String,
+        install: String,
+        cdid: String,
+        deadline: Long
+    ): MobilePlayerV5.TabRequest? {
         val runtime = engine ?: return null
         if (Thread.currentThread().isInterrupted) throw InterruptedIOException("播放请求已取消")
-        if (!number.matches(episode) || !number.matches(device) || !number.matches(install) || !client.matches(cdid)) return null
+        if (!number.matches(episode) || !number.matches(device) || !number.matches(install) || !client.matches(
+                cdid
+            )
+        ) return null
         // The caller has already reserved time for the public source. Leave room for the actual GET.
         val now = System.nanoTime()
         val remaining = deadline - now - TimeUnit.MILLISECONDS.toNanos(500)
@@ -43,10 +53,15 @@ internal object UpstreamVideoTab {
             val query = mutableMapOf<String, String>()
             for (pair in uri.rawQuery.split('&')) {
                 val name = pair.substringBefore('=')
-                if (!field.matches(name) || '=' !in pair || query.put(name, pair.substringAfter('=')) != null) return null
+                if (!field.matches(name) || '=' !in pair || query.put(
+                        name,
+                        pair.substringAfter('=')
+                    ) != null
+                ) return null
             }
             if (query["video_id"] != episode || query["device_id"] != device ||
-                query["iid"] != install || query["cdid"] != cdid) return null
+                query["iid"] != install || query["cdid"] != cdid
+            ) return null
 
             val headers = result["headers"] as? Map<*, *> ?: return null
             val expected = allowedHeaders.toMutableSet()

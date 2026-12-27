@@ -12,7 +12,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.LongSupplier;
 
-/** Persists the recommendation identity and renews it independently of playback. */
+/**
+ * Persists the recommendation identity and renews it independently of playback.
+ */
 final class RecommendationDevice {
     private static final String FILE_NAME = "recommendation-identity-v1.json";
     private static final long FOREGROUND_INTERVAL = TimeUnit.HOURS.toMillis(6);
@@ -36,12 +38,12 @@ final class RecommendationDevice {
     private long retryAt;
 
     RecommendationDevice(File directory, LongSupplier clock, Registrar registrar,
-            ScheduledThreadPoolExecutor worker) {
+                         ScheduledThreadPoolExecutor worker) {
         this(directory, AndroidPlaybackProfile.DEFAULT_HARDWARE, clock, registrar, worker);
     }
 
     RecommendationDevice(File directory, AndroidPlaybackProfile.Hardware hardware, LongSupplier clock,
-            Registrar registrar, ScheduledThreadPoolExecutor worker) {
+                         Registrar registrar, ScheduledThreadPoolExecutor worker) {
         identities = new PlaybackIdentityCache(directory, FILE_NAME, hardware, true);
         this.clock = clock;
         this.registrar = registrar;

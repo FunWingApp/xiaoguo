@@ -17,7 +17,8 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 public class RecommendationDeviceTest {
-    @Rule public final TemporaryFolder directory = new TemporaryFolder();
+    @Rule
+    public final TemporaryFolder directory = new TemporaryFolder();
 
     private static final long HOUR = TimeUnit.HOURS.toMillis(1);
     private static final PlaybackDevice.Identity ORIGINAL =
@@ -34,7 +35,8 @@ public class RecommendationDeviceTest {
         }, null);
     }
 
-    @Test public void coldStartReusesPersistedIdentityAndRenewsAtSixForegroundHours() throws Exception {
+    @Test
+    public void coldStartReusesPersistedIdentityAndRenewsAtSixForegroundHours() throws Exception {
         File storage = directory.newFolder();
         assertSame(ORIGINAL, open(storage).get());
         assertNull(requests.get(0));
@@ -58,7 +60,8 @@ public class RecommendationDeviceTest {
         assertEquals(2, requests.size());
     }
 
-    @Test public void backgroundUsesTwelveHoursAndReturningToForegroundUsesSix() throws Exception {
+    @Test
+    public void backgroundUsesTwelveHoursAndReturningToForegroundUsesSix() throws Exception {
         RecommendationDevice device = open(directory.newFolder());
         device.get();
 
@@ -80,12 +83,16 @@ public class RecommendationDeviceTest {
         assertEquals(3, requests.size());
     }
 
-    @Test public void failedRenewalRetainsOldIdentityAndLastSuccessTime() throws Exception {
+    @Test
+    public void failedRenewalRetainsOldIdentityAndLastSuccessTime() throws Exception {
         File storage = directory.newFolder();
         open(storage).get();
         now += 12 * HOUR;
         RecommendationDevice device = new RecommendationDevice(storage, () -> now,
-                previous -> { requests.add(previous); throw new IOException("offline"); }, null);
+                previous -> {
+                    requests.add(previous);
+                    throw new IOException("offline");
+                }, null);
         PlaybackDevice.Identity cached = device.get();
         device.renewWhenDue();
         device.renewWhenDue();
@@ -98,7 +105,8 @@ public class RecommendationDeviceTest {
         assertEquals(3, requests.size());
     }
 
-    @Test public void forgettingTheSavedIdentityRemovesItAcrossRestarts() throws Exception {
+    @Test
+    public void forgettingTheSavedIdentityRemovesItAcrossRestarts() throws Exception {
         File storage = directory.newFolder();
         RecommendationDevice device = open(storage);
         device.forget(device.get());
@@ -107,7 +115,8 @@ public class RecommendationDeviceTest {
         assertNull(requests.get(1));
     }
 
-    @Test public void existingPersistedIdentityKeepsItsOriginalHardwareWhileNewRegistrationUsesLocalHardware() throws Exception {
+    @Test
+    public void existingPersistedIdentityKeepsItsOriginalHardwareWhileNewRegistrationUsesLocalHardware() throws Exception {
         File storage = directory.newFolder();
         // Simulate an older persisted recommendation identity registered as DEFAULT_HARDWARE.
         open(storage).get();

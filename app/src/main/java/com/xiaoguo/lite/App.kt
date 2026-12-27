@@ -19,7 +19,8 @@ class App : Application() {
         Store.init(this)
         val prefs = getSharedPreferences("installation", MODE_PRIVATE)
         val deviceId = prefs.getString("device_id", null) ?: run {
-            val number = (SecureRandom().nextLong().ushr(1) % 9_000_000_000_000_000L) + 1_000_000_000_000_000L
+            val number = (SecureRandom().nextLong()
+                .ushr(1) % 9_000_000_000_000_000L) + 1_000_000_000_000_000L
             number.toString().also { prefs.edit().putString("device_id", it).apply() }
         }
         val hardware = AndroidPlaybackProfile.Hardware(Build.MODEL, Build.BRAND, Build.MANUFACTURER)
@@ -27,6 +28,7 @@ class App : Application() {
         val config = assets.open("upstream.json").bufferedReader().use { it.readText() }
         Config.initialize(config, cacheDir.resolve("media").absolutePath, deviceId, hardware)
         AppSource.initializePlaybackIdentityStorage(noBackupFilesDir, hardware)
-        if (Build.VERSION.SDK_INT >= 28 && getProcessName() == packageName) UpstreamVideoTab.engine = WebViewTabEngine(this)
+        if (Build.VERSION.SDK_INT >= 28 && getProcessName() == packageName) UpstreamVideoTab.engine =
+            WebViewTabEngine(this)
     }
 }

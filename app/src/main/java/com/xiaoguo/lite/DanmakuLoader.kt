@@ -63,7 +63,8 @@ internal class DanmakuLoader(
 ) {
     private val comments = ArrayList<Danmaku>()
     private val seen = HashSet<String>()
-    @Volatile private var timeline = DanmakuTimeline(emptyList())
+    @Volatile
+    private var timeline = DanmakuTimeline(emptyList())
     private val loading = AtomicBoolean(false)
     private var frontier = 0L
     private var exhausted = false
@@ -78,13 +79,18 @@ internal class DanmakuLoader(
                 val start = synchronized(this) {
                     when {
                         exhausted || clock() < retryAfter -> return
-                        frontier >= durationMs -> { exhausted = true; return }
+                        frontier >= durationMs -> {
+                            exhausted = true; return
+                        }
+
                         positionMs > frontier -> {
                             // A forward seek skips windows that will never be watched.
-                            frontier = positionMs / DanmakuRepository.WINDOW_MS * DanmakuRepository.WINDOW_MS
+                            frontier =
+                                positionMs / DanmakuRepository.WINDOW_MS * DanmakuRepository.WINDOW_MS
                             if (frontier > positionMs + leadMs) return
                             frontier
                         }
+
                         frontier > positionMs + leadMs -> return
                         else -> frontier
                     }
@@ -106,13 +112,15 @@ internal class DanmakuLoader(
                 // Only the thread holding the loading flag mutates the buffer. Rebuild across
                 // window boundaries so a repeat immediately after a boundary keeps its first anchor.
                 for (comment in window.comments) {
-                    val key = if (comment.id.isNotEmpty()) "id:${comment.id}" else "anonymous:${comment.offsetMs}:${comment.text}"
+                    val key =
+                        if (comment.id.isNotEmpty()) "id:${comment.id}" else "anonymous:${comment.offsetMs}:${comment.text}"
                     if (seen.add(key)) comments.add(comment)
                 }
                 if (timeline.size != comments.size) timeline = DanmakuTimeline(comments)
                 synchronized(this) {
                     failures = 0
-                    frontier = if (window.nextStartMs > start) window.nextStartMs else start + DanmakuRepository.WINDOW_MS
+                    frontier =
+                        if (window.nextStartMs > start) window.nextStartMs else start + DanmakuRepository.WINDOW_MS
                     if (frontier >= durationMs) exhausted = true
                 }
             }
@@ -131,6 +139,7 @@ internal class DanmakuLoader(
     companion object {
         /** Ten consecutive failures before the loader gives up on this episode. */
         private const val MAX_FAILURES = 10
+
         /** 1 s, 4 s, then 15 s for every further consecutive failure. */
         internal fun backoffMs(failures: Int): Long = when {
             failures <= 1 -> 1_000L

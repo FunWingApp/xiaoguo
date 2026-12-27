@@ -58,7 +58,8 @@ class TvReceiver(context: Context, private val onWatch: (Watch) -> Unit) {
         }
         val json = JSONObject(String(buffer, 0, size, Charsets.UTF_8))
         val show = Store.show(json) ?: return
-        val watch = Watch(show, json.optInt("ep").coerceAtLeast(0), json.optLong("pos").coerceAtLeast(0))
+        val watch =
+            Watch(show, json.optInt("ep").coerceAtLeast(0), json.optLong("pos").coerceAtLeast(0))
         client.getOutputStream().write("OK\n".toByteArray())
         Handler(Looper.getMainLooper()).post { if (server != null) onWatch(watch) }
     }
@@ -80,26 +81,39 @@ class TvFinder(context: Context, private val onChange: (List<NsdServiceInfo>) ->
         override fun onDiscoveryStopped(type: String) = Unit
         override fun onStartDiscoveryFailed(type: String, code: Int) = Unit
         override fun onStopDiscoveryFailed(type: String, code: Int) = Unit
-        override fun onServiceFound(info: NsdServiceInfo) = update { found[info.serviceName] = info }
+        override fun onServiceFound(info: NsdServiceInfo) =
+            update { found[info.serviceName] = info }
+
         override fun onServiceLost(info: NsdServiceInfo) = update { found.remove(info.serviceName) }
     }
 
-    private fun update(change: () -> Unit) { main.post { change(); onChange(found.values.toList()) } }
+    private fun update(change: () -> Unit) {
+        main.post { change(); onChange(found.values.toList()) }
+    }
 
-    fun start() { runCatching { nsd.discoverServices(SERVICE, NsdManager.PROTOCOL_DNS_SD, listener) } }
-    fun stop() { runCatching { nsd.stopServiceDiscovery(listener) } }
+    fun start() {
+        runCatching { nsd.discoverServices(SERVICE, NsdManager.PROTOCOL_DNS_SD, listener) }
+    }
+
+    fun stop() {
+        runCatching { nsd.stopServiceDiscovery(listener) }
+    }
 
     @Suppress("DEPRECATION")
     fun send(tv: NsdServiceInfo, watch: Watch, done: (Boolean) -> Unit) {
         nsd.resolveService(tv, object : NsdManager.ResolveListener {
-            override fun onResolveFailed(info: NsdServiceInfo, code: Int) { main.post { done(false) } }
+            override fun onResolveFailed(info: NsdServiceInfo, code: Int) {
+                main.post { done(false) }
+            }
+
             override fun onServiceResolved(info: NsdServiceInfo) {
                 thread {
                     val ok = runCatching {
                         Socket().use { socket ->
                             socket.connect(InetSocketAddress(info.host, info.port), 4000)
                             socket.soTimeout = 4000
-                            val message = Store.json(watch.show).put("ep", watch.episode).put("pos", watch.positionMs)
+                            val message = Store.json(watch.show).put("ep", watch.episode)
+                                .put("pos", watch.positionMs)
                             socket.getOutputStream().write("$message\n".toByteArray())
                             socket.getInputStream().bufferedReader().readLine() == "OK"
                         }

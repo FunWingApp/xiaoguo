@@ -35,14 +35,16 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 public class PlaybackIdentityPersistenceTest {
-    @Rule public final TemporaryFolder temporary = new TemporaryFolder();
+    @Rule
+    public final TemporaryFolder temporary = new TemporaryFolder();
 
     private final AtomicInteger registrations = new AtomicInteger();
     private final Stream.VideoTrack track = new Stream.VideoTrack();
     private File directory;
     private File file;
 
-    @Before public void setUp() throws Exception {
+    @Before
+    public void setUp() throws Exception {
         directory = temporary.newFolder("no-backup");
         file = new File(directory, PlaybackIdentityCache.FILE_NAME);
         Config.initialize("{}", temporary.getRoot().getPath(), "1234567890123456");
@@ -69,7 +71,8 @@ public class PlaybackIdentityPersistenceTest {
         restart();
     }
 
-    @After public void tearDown() {
+    @After
+    public void tearDown() {
         AppSource.setSinglePlaybackForTest(null);
         AppSource.setPlaybackTabForTest(null);
         AppSource.setPlaybackPostForTest(null);
@@ -80,7 +83,8 @@ public class PlaybackIdentityPersistenceTest {
         AppSource.initializePlaybackIdentityStorage(directory);
     }
 
-    @Test public void nativeTrackProvesAndReusesTheCompleteDeviceAfterRestart() throws Exception {
+    @Test
+    public void nativeTrackProvesAndReusesTheCompleteDeviceAfterRestart() throws Exception {
         AndroidPlaybackProfile.Hardware hardware = new AndroidPlaybackProfile.Hardware("PCGM00", "OPPO", "OPPO");
         AppSource.initializePlaybackIdentityStorage(directory, hardware);
         AtomicReference<PlaybackDevice.Identity> used = new AtomicReference<>();
@@ -106,7 +110,8 @@ public class PlaybackIdentityPersistenceTest {
         assertEquals(1, registrations.get());
     }
 
-    @Test public void oldAndMismatchedHardwareCachesNeverSupplyTheNextRequest() throws Exception {
+    @Test
+    public void oldAndMismatchedHardwareCachesNeverSupplyTheNextRequest() throws Exception {
         File legacy = new File(directory, "playback-identity-v1.json");
         Files.write(legacy.toPath(), ("{\"version\":1,\"device_id\":\"11\",\"install_id\":\"22\","
                 + "\"cdid\":\"legacy\",\"cookie\":\"\",\"egdi\":\"\"}").getBytes(StandardCharsets.UTF_8));
@@ -137,10 +142,12 @@ public class PlaybackIdentityPersistenceTest {
         assertEquals(2, registrations.get());
     }
 
-    @Test public void explicitHttpAndBusinessRefusalClearTheSavedDevice() throws Exception {
+    @Test
+    public void explicitHttpAndBusinessRefusalClearTheSavedDevice() throws Exception {
         AppSource.setCorePlaybackForTest((vid, quality, identity, deadline) -> {
             if (vid.equals("2")) throw new AppSource.PlaybackHttpException(403);
-            if (vid.equals("4")) AppSource.checkPlaybackBusinessRejection(Json.parseObject("{\"code\":1003}"));
+            if (vid.equals("4"))
+                AppSource.checkPlaybackBusinessRejection(Json.parseObject("{\"code\":1003}"));
             return track;
         }, null);
         AppSource.fetch("1", "auto");
@@ -157,7 +164,8 @@ public class PlaybackIdentityPersistenceTest {
         assertFalse(file.exists());
     }
 
-    @Test public void timeoutAndBackoffKeepTheSavedDevice() throws Exception {
+    @Test
+    public void timeoutAndBackoffKeepTheSavedDevice() throws Exception {
         AppSource.setCorePlaybackForTest((vid, quality, identity, deadline) -> {
             if (vid.equals("2")) throw new SocketTimeoutException();
             if (vid.equals("3")) throw new AppSource.PlaybackRejectedException("retry later", true);
@@ -177,7 +185,8 @@ public class PlaybackIdentityPersistenceTest {
         assertEquals(1, registrations.get());
     }
 
-    @Test public void terminalEmptyResponseRegistersAgainOnTheNextFetch() throws Exception {
+    @Test
+    public void terminalEmptyResponseRegistersAgainOnTheNextFetch() throws Exception {
         AppSource.setCorePlaybackForTest((vid, quality, identity, deadline) -> {
             if (vid.equals("2")) throw new AppSource.EmptyPlaybackResponseException();
             return track;
@@ -195,7 +204,8 @@ public class PlaybackIdentityPersistenceTest {
         assertEquals(2, registrations.get());
     }
 
-    @Test public void terminalInvalidModelClearsTheSavedDeviceButNativeFallbackRecovers() throws Exception {
+    @Test
+    public void terminalInvalidModelClearsTheSavedDeviceButNativeFallbackRecovers() throws Exception {
         AppSource.setCorePlaybackForTest((vid, quality, identity, deadline) -> {
             if (!vid.equals("1")) AppSource.parseMobileResponse(vid, "{}");
             return track;
@@ -213,7 +223,8 @@ public class PlaybackIdentityPersistenceTest {
         assertEquals(1, registrations.get());
     }
 
-    @Test public void malformedCompatibilityResponseClearsTheSavedDevice() throws Exception {
+    @Test
+    public void malformedCompatibilityResponseClearsTheSavedDevice() throws Exception {
         AppSource.setCorePlaybackForTest((vid, quality, identity, deadline) -> {
             if (vid.equals("2")) throw new AppSource.EmptyPlaybackResponseException();
             return track;
@@ -226,7 +237,8 @@ public class PlaybackIdentityPersistenceTest {
         assertEquals(1, registrations.get());
     }
 
-    @Test public void websiteFallbackDoesNotProveANativeDevice() throws Exception {
+    @Test
+    public void websiteFallbackDoesNotProveANativeDevice() throws Exception {
         AppSource.setAdditionalPlaybackForTest(null, null, (series, vid, deadline) -> track);
         assertSame(track, AppSource.fetch("1", "auto", "99"));
         assertFalse(file.exists());
@@ -238,7 +250,8 @@ public class PlaybackIdentityPersistenceTest {
         assertEquals(2, registrations.get());
     }
 
-    @Test public void successfulWebsiteFallbackKeepsTheAlreadySavedDevice() throws Exception {
+    @Test
+    public void successfulWebsiteFallbackKeepsTheAlreadySavedDevice() throws Exception {
         AppSource.setCorePlaybackForTest((vid, quality, identity, deadline) -> {
             if (vid.equals("2")) throw new AppSource.EmptyPlaybackResponseException();
             return track;
@@ -252,7 +265,8 @@ public class PlaybackIdentityPersistenceTest {
         assertEquals(1, registrations.get());
     }
 
-    @Test public void corruptCacheIsReplacedOnlyAfterNewNativeSuccess() throws Exception {
+    @Test
+    public void corruptCacheIsReplacedOnlyAfterNewNativeSuccess() throws Exception {
         byte[] corrupt = "{malformed".getBytes(StandardCharsets.UTF_8);
         Files.write(file.toPath(), corrupt);
         assertThrows(AppSource.EmptyPlaybackResponseException.class, () -> AppSource.fetch("1", "auto"));
@@ -264,7 +278,8 @@ public class PlaybackIdentityPersistenceTest {
         assertEquals(2, registrations.get());
     }
 
-    @Test public void inaccessibleStorageDoesNotBlockPlaybackOrInMemoryReuse() throws Exception {
+    @Test
+    public void inaccessibleStorageDoesNotBlockPlaybackOrInMemoryReuse() throws Exception {
         File inaccessible = temporary.newFile("not-a-directory");
         AppSource.initializePlaybackIdentityStorage(inaccessible);
         AppSource.setCorePlaybackForTest((vid, quality, identity, deadline) -> track, null);
@@ -273,7 +288,8 @@ public class PlaybackIdentityPersistenceTest {
         assertEquals(1, registrations.get());
     }
 
-    @Test public void oldSuccessCannotRestoreRejectedDeviceAndOldRejectionCannotEraseItsReplacement() throws Exception {
+    @Test
+    public void oldSuccessCannotRestoreRejectedDeviceAndOldRejectionCannotEraseItsReplacement() throws Exception {
         ExecutorService workers = Executors.newFixedThreadPool(2);
         CountDownLatch started = new CountDownLatch(2);
         CountDownLatch finishSuccess = new CountDownLatch(1);

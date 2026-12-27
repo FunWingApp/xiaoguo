@@ -79,7 +79,8 @@ public class NativePlaybackRequestsTest {
                 + "\"x-khronos\":\"a\",\"x-helios\":\"b\",\"x-medusa\":\"c\"}}";
     }
 
-    @Test public void upstreamOnlyBuildsTheBatchGetAndKeepsTheSameIdentityAndParser() throws Exception {
+    @Test
+    public void upstreamOnlyBuildsTheBatchGetAndKeepsTheSameIdentityAndParser() throws Exception {
         int[] calls = {0};
         UpstreamVideoTab.INSTANCE.setEngine((args, deadline) -> {
             calls[0]++;
@@ -94,7 +95,8 @@ public class NativePlaybackRequestsTest {
         assertEquals(1, calls[0]);
     }
 
-    @Test public void localBuilderFailureUsesNativeOnceWithoutSendingTheInvalidRequest() throws Exception {
+    @Test
+    public void localBuilderFailureUsesNativeOnceWithoutSendingTheInvalidRequest() throws Exception {
         UpstreamVideoTab.INSTANCE.setEngine((args, deadline) -> buildTab(args, deadline).replace("video_id=1234", "video_id=4321"));
         List<String> routes = afterEmptyBatches(request -> {
             assertNotEquals("fixture", request.headers.get("User-Agent"));
@@ -105,7 +107,8 @@ public class NativePlaybackRequestsTest {
         assertEquals(THROUGH_TAB, routes);
     }
 
-    @Test public void upstreamRefusalAndRateLimitStopTheEntireChain() {
+    @Test
+    public void upstreamRefusalAndRateLimitStopTheEntireChain() {
         UpstreamVideoTab.INSTANCE.setEngine(NativePlaybackRequestsTest::buildTab);
         for (Http.Resp refusal : Arrays.asList(
                 json("{\"code\":0,\"data\":{\"video_model_data\":{\"1234\":{\"can_play\":false}}}}"),
@@ -121,12 +124,15 @@ public class NativePlaybackRequestsTest {
         }
     }
 
-    @Test public void upstreamCancellationDoesNotSendAndDisconnectDoesNotReplay() {
+    @Test
+    public void upstreamCancellationDoesNotSendAndDisconnectDoesNotReplay() {
         UpstreamVideoTab.INSTANCE.setEngine((args, deadline) -> {
             Thread.currentThread().interrupt();
             return null;
         });
-        List<String> before = afterEmptyBatches(request -> { throw new AssertionError("Cancelled"); });
+        List<String> before = afterEmptyBatches(request -> {
+            throw new AssertionError("Cancelled");
+        });
         try {
             assertThrows(InterruptedIOException.class, () -> AppSource.fetch("1234", "auto", "99"));
             assertEquals(THROUGH_TAB.subList(0, 5), before);
@@ -134,7 +140,9 @@ public class NativePlaybackRequestsTest {
             Thread.interrupted();
         }
         UpstreamVideoTab.INSTANCE.setEngine(NativePlaybackRequestsTest::buildTab);
-        List<String> after = afterEmptyBatches(request -> { throw new SocketException("Connection reset"); });
+        List<String> after = afterEmptyBatches(request -> {
+            throw new SocketException("Connection reset");
+        });
         // Stop on the next, unrelated route. The failed batch GET must not be replayed.
         Http.TransportFixture fixture = Http.transportForTest;
         Http.transportForTest = request -> after.size() >= 6 && !request.url.startsWith(MobilePlayerV5.TAB_ENDPOINT + "?")
@@ -143,14 +151,16 @@ public class NativePlaybackRequestsTest {
         assertEquals(THROUGH_TAB, after);
     }
 
-    @Test public void emptySinglesReachPreloadBeforeOtherBatchesInOneSession() throws Exception {
+    @Test
+    public void emptySinglesReachPreloadBeforeOtherBatchesInOneSession() throws Exception {
         List<String> routes = afterEmptySingles(request -> json(PRELOAD_REPLY));
         assertEquals("https://v1.qznovelvod.com/fixture.mp4", AppSource.fetch("1234", "auto", "99").url);
         assertEquals(Arrays.asList(MobilePlayerV5.SINGLE_TAB_ENDPOINT, MobilePlayerV5.SINGLE_ENDPOINT,
                 MobilePlayerV5.PRELOAD_ENDPOINT), routes);
     }
 
-    @Test public void emptyPreloadContinuesToTheExistingPlayerBatch() throws Exception {
+    @Test
+    public void emptyPreloadContinuesToTheExistingPlayerBatch() throws Exception {
         List<String> routes = afterEmptySingles(request -> request.url.startsWith(MobilePlayerV5.PRELOAD_ENDPOINT + "?")
                 ? json("") : json(PRELOAD_REPLY));
         assertEquals("https://v1.qznovelvod.com/fixture.mp4", AppSource.fetch("1234", "auto", "99").url);
@@ -158,7 +168,8 @@ public class NativePlaybackRequestsTest {
                 MobilePlayerV5.PRELOAD_ENDPOINT, MobilePlayerV5.ENDPOINT), routes);
     }
 
-    @Test public void preloadRefusalBackoffAndCancellationStopAllFallbacks() {
+    @Test
+    public void preloadRefusalBackoffAndCancellationStopAllFallbacks() {
         for (Http.TransportFixture terminal : new Http.TransportFixture[]{
                 request -> json("{\"code\":0,\"data\":{\"1004\":{\"1234\":{\"can_play\":false}}}}"),
                 request -> new Http.Resp(429, new byte[0], Collections.emptyMap()),
@@ -168,19 +179,23 @@ public class NativePlaybackRequestsTest {
             assertEquals(3, routes.size());
             assertEquals(MobilePlayerV5.PRELOAD_ENDPOINT, routes.get(2));
         }
-        List<String> routes = afterEmptySingles(request -> { throw new InterruptedIOException("cancelled"); });
+        List<String> routes = afterEmptySingles(request -> {
+            throw new InterruptedIOException("cancelled");
+        });
         assertThrows(InterruptedIOException.class, () -> AppSource.fetch("1234", "auto", "99"));
         assertEquals(3, routes.size());
         assertEquals(MobilePlayerV5.PRELOAD_ENDPOINT, routes.get(2));
     }
 
-    @After public void reset() {
+    @After
+    public void reset() {
         UpstreamVideoTab.INSTANCE.setEngine(null);
         Http.transportForTest = null;
         AppSource.initializePlaybackIdentityStorage(null);
     }
 
-    @Test public void nativeFallbackKeepsTheRegisteredHardwareUserAgentAndSignedUrl() throws Exception {
+    @Test
+    public void nativeFallbackKeepsTheRegisteredHardwareUserAgentAndSignedUrl() throws Exception {
         AndroidPlaybackProfile.Hardware hardware = new AndroidPlaybackProfile.Hardware("Model One", "Sample", "Manufacturer");
         AppSource.initializePlaybackIdentityStorage(null, hardware);
         List<String> routes = new ArrayList<>();

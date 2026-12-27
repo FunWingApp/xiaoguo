@@ -32,8 +32,10 @@ class ProgressiveVideoDataSource private constructor(
     class Factory(private val session: ProgressiveMedia.Session) : DataSource.Factory {
         private val guard = Any()
         private val sources = mutableSetOf<ProgressiveVideoDataSource>()
-        @Volatile private var cancelled = false
-        @Volatile var failed: Boolean = false
+        @Volatile
+        private var cancelled = false
+        @Volatile
+        var failed: Boolean = false
             private set
 
         override fun createDataSource(): ProgressiveVideoDataSource = synchronized(guard) {
@@ -71,8 +73,13 @@ class ProgressiveVideoDataSource private constructor(
             throw DataSourceException(PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE)
         }
         val available = total - dataSpec.position
-        val remaining = if (dataSpec.length == C.LENGTH_UNSET.toLong()) available else minOf(available, dataSpec.length)
-        val reader = try { session.newReader() } catch (error: IOException) {
+        val remaining = if (dataSpec.length == C.LENGTH_UNSET.toLong()) available else minOf(
+            available,
+            dataSpec.length
+        )
+        val reader = try {
+            session.newReader()
+        } catch (error: IOException) {
             if (error !is InterruptedIOException) onFailure()
             throw error
         }
@@ -161,7 +168,7 @@ fun videoSourceHandleFor(video: PreparedVideo, context: Context? = null): VideoS
     } else {
         val contentUri = video.path.startsWith("content://")
         factory = if (contentUri) DataSource.Factory { ContentDataSource(requireNotNull(context)) }
-            else FileDataSource.Factory()
+        else FileDataSource.Factory()
         cancelReads = {}
         hasFailure = { false }
         uri = if (contentUri) Uri.parse(video.path) else Uri.fromFile(File(video.path))
@@ -171,6 +178,10 @@ fun videoSourceHandleFor(video: PreparedVideo, context: Context? = null): VideoS
         .setUri(uri)
         .setMimeType(MimeTypes.VIDEO_MP4)
         .build()
-    return VideoSourceHandle(ProgressiveMediaSource.Factory(factory).createMediaSource(item), cancelReads, hasFailure)
+    return VideoSourceHandle(
+        ProgressiveMediaSource.Factory(factory).createMediaSource(item),
+        cancelReads,
+        hasFailure
+    )
 }
 

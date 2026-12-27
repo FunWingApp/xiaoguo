@@ -26,7 +26,9 @@ class Session : ViewModel() {
     var watch by mutableStateOf<Watch?>(null)
     var serial by mutableIntStateOf(0)
 
-    fun play(target: Watch) { watch = target; serial++ }
+    fun play(target: Watch) {
+        watch = target; serial++
+    }
 }
 
 class MainActivity : ComponentActivity() {
@@ -36,7 +38,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val tv = (getSystemService(UI_MODE_SERVICE) as UiModeManager).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
+        val tv =
+            (getSystemService(UI_MODE_SERVICE) as UiModeManager).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
         if (tv) receiver = TvReceiver(applicationContext) { session.play(it) }
         else requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         setContent {
@@ -44,16 +47,28 @@ class MainActivity : ComponentActivity() {
                 val saved = rememberSaveableStateHolder()
                 val watch = session.watch
                 // key(): a show sent from the phone replaces whatever is playing.
-                if (watch != null) key(session.serial) { PlayerScreen(watch, tv) { session.watch = null } }
+                if (watch != null) key(session.serial) {
+                    PlayerScreen(watch, tv) {
+                        session.watch = null
+                    }
+                }
                 else saved.SaveableStateProvider("home") {
                     Box(Modifier.windowInsetsPadding(steadyInsets())) {
-                        if (tv) TvApp(session.browser, session::play) else PhoneApp(session.browser, session::play)
+                        if (tv) TvApp(session.browser, session::play) else PhoneApp(
+                            session.browser,
+                            session::play
+                        )
                     }
                 }
             }
         }
     }
 
-    override fun onStart() { super.onStart(); receiver?.start() }
-    override fun onStop() { receiver?.stop(); super.onStop() }
+    override fun onStart() {
+        super.onStart(); receiver?.start()
+    }
+
+    override fun onStop() {
+        receiver?.stop(); super.onStop()
+    }
 }

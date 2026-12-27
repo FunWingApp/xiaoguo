@@ -3,6 +3,7 @@
 package com.xiaoguo.lite.api.service;
 
 import com.xiaoguo.lite.api.util.Json;
+
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -18,6 +19,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
 import okhttp3.Authenticator;
 import okhttp3.Call;
 import okhttp3.CookieJar;
@@ -28,7 +30,9 @@ import okhttp3.RequestBody;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
 
-/** Resolves only the episode offered by the official website to an anonymous visitor. */
+/**
+ * Resolves only the episode offered by the official website to an anonymous visitor.
+ */
 public final class PublicEpisodeSource {
     private static final int PAGE_BYTES = 4 * 1024 * 1024;
     private static final int MODEL_BYTES = 64 * 1024;
@@ -52,22 +56,31 @@ public final class PublicEpisodeSource {
                 }
             }).build();
 
-    private PublicEpisodeSource() {}
+    private PublicEpisodeSource() {
+    }
 
     public abstract static class GuestPlaybackException extends IOException {
-        private GuestPlaybackException(String message) { super(message); }
+        private GuestPlaybackException(String message) {
+            super(message);
+        }
     }
 
     public static final class GuestUnavailableException extends GuestPlaybackException {
-        public GuestUnavailableException() { super("官网暂未向访客提供本集完整片源"); }
+        public GuestUnavailableException() {
+            super("官网暂未向访客提供本集完整片源");
+        }
     }
 
     public static final class GuestRateLimitedException extends GuestPlaybackException {
-        public GuestRateLimitedException() { super("官网请求过于频繁，请稍后再试"); }
+        public GuestRateLimitedException() {
+            super("官网请求过于频繁，请稍后再试");
+        }
     }
 
     private static final class InvalidResponseException extends GuestPlaybackException {
-        InvalidResponseException(String message) { super(message); }
+        InvalidResponseException(String message) {
+            super(message);
+        }
     }
 
     static Stream.VideoTrack fetch(String seriesId, String vid, long deadlineNanos) throws IOException {
@@ -106,17 +119,25 @@ public final class PublicEpisodeSource {
             throw invalid();
         }
         Map<String, Object> series = Json.optObj(page.get("seriesDetail"));
-        if (series == null || !seriesId.equals(Json.optStr(series.get("series_id")))) throw invalid();
+        if (series == null || !seriesId.equals(Json.optStr(series.get("series_id"))))
+            throw invalid();
         Map<String, Object> access = Json.optObj(page.get("req"));
         if (access == null || !Boolean.FALSE.equals(access.get("pcLoginRequired"))
-                || !Boolean.FALSE.equals(access.get("pcAuthenticatedPlayback"))) throw new GuestUnavailableException();
+                || !Boolean.FALSE.equals(access.get("pcAuthenticatedPlayback")))
+            throw new GuestUnavailableException();
         List<Object> episodes = Json.optArr(series.get("vid_list"));
         int accessible;
-        try { accessible = Integer.parseInt(Json.optStr(series.get("accessible_episode_cnt"))); }
-        catch (NumberFormatException ignored) { throw new GuestUnavailableException(); }
+        try {
+            accessible = Integer.parseInt(Json.optStr(series.get("accessible_episode_cnt")));
+        } catch (NumberFormatException ignored) {
+            throw new GuestUnavailableException();
+        }
         boolean available = false;
         for (int i = 0; i < Math.min(episodes.size(), accessible); i++) {
-            if (vid.equals(Json.optStr(episodes.get(i)))) { available = true; break; }
+            if (vid.equals(Json.optStr(episodes.get(i)))) {
+                available = true;
+                break;
+            }
         }
         if (!available) throw new GuestUnavailableException();
 
@@ -126,7 +147,8 @@ public final class PublicEpisodeSource {
         track.spadeA = "";
         Map<String, Object> seo = Json.optObj(page.get("publicVideoSeo"));
         if (seo != null && Boolean.TRUE.equals(seo.get("available"))) {
-            if (!seriesId.equals(Json.optStr(seo.get("seriesId"))) || !vid.equals(Json.optStr(seo.get("itemId")))) throw invalid();
+            if (!seriesId.equals(Json.optStr(seo.get("seriesId"))) || !vid.equals(Json.optStr(seo.get("itemId"))))
+                throw invalid();
             double duration = number(seo.get("durationSeconds"));
             if (duration <= 0) throw invalid();
             track.publicDurationSeconds = duration;
@@ -140,31 +162,43 @@ public final class PublicEpisodeSource {
         Map<String, Object> response = object(text);
         Map<String, Object> base = Json.optObj(response.get("base_resp"));
         Object status = base == null ? null : base.get("StatusCode");
-        if (!"0".equals(Json.optStr(status != null ? status : response.get("code")))) throw invalid();
-        if (response.containsKey("url_expire") && number(response.get("url_expire")) <= nowSeconds + 5) throw invalid();
+        if (!"0".equals(Json.optStr(status != null ? status : response.get("code"))))
+            throw invalid();
+        if (response.containsKey("url_expire") && number(response.get("url_expire")) <= nowSeconds + 5)
+            throw invalid();
         Object raw = response.get("main_url");
         if (!(raw instanceof String) || ((String) raw).contains("#")) throw invalid();
-        try { return AppSource.checkedUrl((String) raw, AppSource.VOD_DOMAINS); }
-        catch (Exception ignored) { throw invalid(); }
+        try {
+            return AppSource.checkedUrl((String) raw, AppSource.VOD_DOMAINS);
+        } catch (Exception ignored) {
+            throw invalid();
+        }
     }
 
     private static Map<String, Object> object(String text) throws IOException {
-        try { return Json.parseObject(text); }
-        catch (RuntimeException ignored) { throw invalid(); }
+        try {
+            return Json.parseObject(text);
+        } catch (RuntimeException ignored) {
+            throw invalid();
+        }
     }
 
     private static double number(Object value) throws IOException {
         try {
             double result = Double.parseDouble(Json.optStr(value));
             if (Double.isFinite(result)) return result;
-        } catch (NumberFormatException ignored) {}
+        } catch (NumberFormatException ignored) {
+        }
         throw invalid();
     }
 
-    private static IOException invalid() { return new InvalidResponseException("官网未返回有效的分集播放信息"); }
+    private static IOException invalid() {
+        return new InvalidResponseException("官网未返回有效的分集播放信息");
+    }
 
     private static long remaining(long deadlineNanos) throws InterruptedIOException {
-        if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("播放请求已取消");
+        if (Thread.currentThread().isInterrupted())
+            throw new InterruptedIOException("播放请求已取消");
         long nanos = deadlineNanos - System.nanoTime();
         if (nanos <= 0) throw new SocketTimeoutException("官网取源超时");
         return nanos;
@@ -173,9 +207,12 @@ public final class PublicEpisodeSource {
     private static void checkStatus(Response response) throws IOException {
         String backoff = response.header("Retry-After");
         int status = response.code();
-        if (status == 429 || (backoff != null && !backoff.trim().isEmpty())) throw new GuestRateLimitedException();
-        if ((status >= 300 && status < 400) || status == 401 || status == 403 || status == 404) throw new GuestUnavailableException();
-        if (status != 200) throw new InvalidResponseException("官网片源请求失败（HTTP " + status + "）");
+        if (status == 429 || (backoff != null && !backoff.trim().isEmpty()))
+            throw new GuestRateLimitedException();
+        if ((status >= 300 && status < 400) || status == 401 || status == 403 || status == 404)
+            throw new GuestUnavailableException();
+        if (status != 200)
+            throw new InvalidResponseException("官网片源请求失败（HTTP " + status + "）");
     }
 
     private static String load(Request request, int limit, long deadlineNanos, Call.Factory transport) throws IOException {
@@ -207,10 +244,14 @@ public final class PublicEpisodeSource {
         } catch (ExecutionException failure) {
             Throwable cause = failure.getCause();
             if (cause instanceof GuestPlaybackException) throw (GuestPlaybackException) cause;
-            if (cause instanceof InterruptedIOException) throw new SocketTimeoutException("官网取源超时");
+            if (cause instanceof InterruptedIOException)
+                throw new SocketTimeoutException("官网取源超时");
             throw new IOException("官网分集请求失败");
         } finally {
-            if (!read.isDone()) { call.cancel(); read.cancel(true); }
+            if (!read.isDone()) {
+                call.cancel();
+                read.cancel(true);
+            }
         }
     }
 }

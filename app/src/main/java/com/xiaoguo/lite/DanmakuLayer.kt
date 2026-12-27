@@ -34,7 +34,9 @@ private class Lanes {
     val items = LinkedHashMap<String, Placed>()
     val last = arrayOfNulls<Placed>(LANES)
     var position = 0L
-    fun reset() { items.clear(); last.fill(null) }
+    fun reset() {
+        items.clear(); last.fill(null)
+    }
 }
 
 /** Bullet comments scrolling right to left, timed to the video. They freeze when it is paused. */
@@ -58,7 +60,11 @@ fun DanmakuLayer(player: Player, showId: String, episodeId: String, modifier: Mo
     LaunchedEffect(loader) {
         while (true) withFrameMillis { position = player.currentPosition }
     }
-    val style = TextStyle(color = Color.White, fontSize = 17.sp, shadow = Shadow(Color.Black, Offset(1f, 1f), 4f))
+    val style = TextStyle(
+        color = Color.White,
+        fontSize = 17.sp,
+        shadow = Shadow(Color.Black, Offset(1f, 1f), 4f)
+    )
     Canvas(modifier) {
         val now = position
         // After a seek the old lane bookings no longer apply.
@@ -71,9 +77,15 @@ fun DanmakuLayer(player: Player, showId: String, episodeId: String, modifier: Mo
             val offset = comment.original.offsetMs
             val key = "$offset:${comment.text}"
             if (key in lanes.items) continue
-            val layout = measurer.measure(comment.text.replace('\n', ' ').take(60), style, softWrap = false, maxLines = 1)
+            val layout = measurer.measure(
+                comment.text.replace('\n', ' ').take(60),
+                style,
+                softWrap = false,
+                maxLines = 1
+            )
             // A lane is free once its previous comment has fully entered the screen. Otherwise drop this one.
-            val lane = lanes.last.indexOfFirst { it == null || (offset - it.offsetMs) * speed > it.layout.size.width + gap }
+            val lane =
+                lanes.last.indexOfFirst { it == null || (offset - it.offsetMs) * speed > it.layout.size.width + gap }
             val placed = Placed(offset, lane, layout)
             lanes.items[key] = placed
             if (lane >= 0) lanes.last[lane] = placed
@@ -81,7 +93,10 @@ fun DanmakuLayer(player: Player, showId: String, episodeId: String, modifier: Mo
         for (item in lanes.items.values) {
             val x = size.width - (now - item.offsetMs) * speed
             if (item.lane < 0 || x + item.layout.size.width < 0) continue
-            drawText(item.layout, topLeft = Offset(x, 110.dp.toPx() + item.lane * item.layout.size.height * 1.3f))
+            drawText(
+                item.layout,
+                topLeft = Offset(x, 110.dp.toPx() + item.lane * item.layout.size.height * 1.3f)
+            )
         }
     }
 }

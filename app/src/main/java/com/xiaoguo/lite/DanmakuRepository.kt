@@ -98,7 +98,13 @@ internal class DanmakuRepository(
     /** Comments of one 30-second window plus the server-suggested start of the next window. */
     data class Window(val comments: List<Danmaku>, val nextStartMs: Long)
 
-    private data class Page(val comments: List<Danmaku>, val nextStartMs: Long, val cursor: String, val hasMore: Boolean)
+    private data class Page(
+        val comments: List<Danmaku>,
+        val nextStartMs: Long,
+        val cursor: String,
+        val hasMore: Boolean
+    )
+
     private class Cooldown(val ms: Long) : IOException()
 
     /** Fetches the window starting at [startMs], following in-window pagination (bounded). */
@@ -110,7 +116,8 @@ internal class DanmakuRepository(
         var pages = 0
         while (true) {
             var page = fetchWithRetry(seriesId, vid, durationMs, startMs, cursor)
-            if (pages == 0) page = maybeImproveIdentity(seriesId, vid, durationMs, startMs, cursor, page)
+            if (pages == 0) page =
+                maybeImproveIdentity(seriesId, vid, durationMs, startMs, cursor, page)
             comments += page.comments
             if (nextStart < 0) nextStart = page.nextStartMs
             cursor = page.cursor
@@ -175,7 +182,13 @@ internal class DanmakuRepository(
         signer = Signer(device = next)
     }
 
-    private fun fetchWithRetry(seriesId: String, vid: String, durationMs: Long, startMs: Long, cursor: String): Page {
+    private fun fetchWithRetry(
+        seriesId: String,
+        vid: String,
+        durationMs: Long,
+        startMs: Long,
+        cursor: String
+    ): Page {
         var attempt = 0
         while (true) {
             try {
@@ -188,7 +201,13 @@ internal class DanmakuRepository(
         }
     }
 
-    private fun body(seriesId: String, vid: String, durationMs: Long, startMs: Long, cursor: String): ByteArray {
+    private fun body(
+        seriesId: String,
+        vid: String,
+        durationMs: Long,
+        startMs: Long,
+        cursor: String
+    ): ByteArray {
         val business = JSONObject()
             .put("book_id", seriesId)
             .put("start_offset_time", startMs.coerceAtLeast(0))
@@ -212,7 +231,8 @@ internal class DanmakuRepository(
     private fun throttle() {
         val now = clock()
         if (lastRequestAt >= 0) {
-            val wait = THROTTLE_MS + (random() * THROTTLE_JITTER_MS).toLong() - (now - lastRequestAt)
+            val wait =
+                THROTTLE_MS + (random() * THROTTLE_JITTER_MS).toLong() - (now - lastRequestAt)
             if (wait > 0) sleep(wait)
         }
         lastRequestAt = clock()
@@ -288,29 +308,45 @@ internal class DanmakuRepository(
             if (cooldown > 0) throw Cooldown(cooldown)
             throw IOException("弹幕接口暂不可用")
         }
-        val data = payload.optJSONObject("data") ?: return Page(emptyList(), startMs + WINDOW_MS, "", false)
+        val data = payload.optJSONObject("data") ?: return Page(
+            emptyList(),
+            startMs + WINDOW_MS,
+            "",
+            false
+        )
         val rows = data.optJSONArray("data_list") ?: JSONArray()
         val comments = rows.objects().mapNotNull { item ->
             val comment = item.optJSONObject("comment") ?: return@mapNotNull null
-            val text = comment.optJSONObject("common")?.optJSONObject("content")?.optString("text", "")?.trim().orEmpty()
+            val text =
+                comment.optJSONObject("common")?.optJSONObject("content")?.optString("text", "")
+                    ?.trim().orEmpty()
             val offset = comment.optJSONObject("expand")?.optLong("offset_time", -1) ?: -1
             if (text.isEmpty() || offset < 0) return@mapNotNull null
             Danmaku(
                 comment.optString("comment_id", ""), offset.coerceAtLeast(0L), text,
-                (comment.optJSONObject("stat")?.optLong("digg_count", 0) ?: 0).coerceAtLeast(0L).toInt(),
+                (comment.optJSONObject("stat")?.optLong("digg_count", 0) ?: 0).coerceAtLeast(0L)
+                    .toInt(),
             )
         }
         val listInfo = data.optJSONObject("common_list_info")
-        var nextStart = data.optJSONObject("extra")?.optLong("next_query_danmaku_list_time", -1) ?: -1
+        var nextStart =
+            data.optJSONObject("extra")?.optLong("next_query_danmaku_list_time", -1) ?: -1
         if (nextStart <= startMs) nextStart = startMs + WINDOW_MS
-        return Page(comments, nextStart, listInfo?.optString("cursor", "").orEmpty(), listInfo?.optBoolean("has_more", false) ?: false)
+        return Page(
+            comments,
+            nextStart,
+            listInfo?.optString("cursor", "").orEmpty(),
+            listInfo?.optBoolean("has_more", false) ?: false
+        )
     }
 
     companion object {
         const val WINDOW_MS = 30_000L
+
         /** 每次请求最多尝试两套主机／签名组合，避免失败时连发请求触发风控。 */
         private const val MAX_TRANSPORT_TRIES = 2
         private const val MAX_PAGES_PER_WINDOW = 3
+
         /** 身份择优的比较上限：1..19 条才值得比较，≥20 视为当前身份已经够密。 */
         private const val IDENTITY_COMPARE_MAX = 19
         private const val MAX_COOLDOWN_RETRIES = 2
@@ -333,7 +369,8 @@ internal class DanmakuRepository(
 
         internal fun dedupe(rows: List<Danmaku>): List<Danmaku> {
             val seen = LinkedHashMap<String, Danmaku>()
-            for (row in rows) seen[if (row.id.isNotEmpty()) "id:${row.id}" else "anonymous:${row.offsetMs}:${row.text}"] = row
+            for (row in rows) seen[if (row.id.isNotEmpty()) "id:${row.id}" else "anonymous:${row.offsetMs}:${row.text}"] =
+                row
             return seen.values.sortedWith(compareBy({ it.offsetMs }, { it.id }, { it.text }))
         }
     }

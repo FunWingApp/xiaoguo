@@ -10,23 +10,29 @@ import java.net.URI
 import java.util.zip.GZIPOutputStream
 
 object MobilePlayerV5 {
-    private const val MULTI_BASE = "https://api5-normal-sinfonlinea.fqnovel.com/novel/player/multi_video_model/"
+    private const val MULTI_BASE =
+        "https://api5-normal-sinfonlinea.fqnovel.com/novel/player/multi_video_model/"
     const val ENDPOINT = MULTI_BASE + "player/v1/"
     const val LEGACY_ENDPOINT = MULTI_BASE + "v1/"
-    const val PRELOAD_ENDPOINT = "https://reading.snssdk.com/novel/player/multi_video_model/preload/v1"
+    const val PRELOAD_ENDPOINT =
+        "https://reading.snssdk.com/novel/player/multi_video_model/preload/v1"
     const val PRELOAD_CONTENT_TYPE = "1004"
     const val ALBUM_CHILD_TYPE = 1001
+
     enum class AlbumRoute { PRELOAD, PLAYER, SINGLE }
+
     const val SINGLE_TAB_ENDPOINT =
         "https://api5-normal-sinfonlinea.fqnovel.com/reading/bookapi/video_tab/video_model/v1/"
 
-    const val SINGLE_ENDPOINT = "https://api5-normal-sinfonlinea.fqnovel.com/novel/player/video_model/v1/"
+    const val SINGLE_ENDPOINT =
+        "https://api5-normal-sinfonlinea.fqnovel.com/novel/player/video_model/v1/"
 
     /** video_tab 属于 player 签名族，走 v5 无正文 GET。 */
     const val TAB_ENDPOINT =
         "https://api5-normal-sinfonlineb.fqnovel.com/reading/bookapi/video_tab/multi_video_model/v1/"
 
     private val signer = Signer(mobileV5 = true)
+
     data class Request(val url: String, val headers: Map<String, String>, val body: ByteArray)
 
     /** 无正文 GET 请求（video_tab），调用方自行以 GET 发送。 */
@@ -59,7 +65,8 @@ object MobilePlayerV5 {
     }
 
     /** Core 1.1.9 的单集 GET 使用布尔文本，兼容接口继续使用 0/1。 */
-    @JvmStatic @JvmOverloads
+    @JvmStatic
+    @JvmOverloads
     fun requestVideoTab(
         id: String,
         deviceId: String,
@@ -81,10 +88,14 @@ object MobilePlayerV5 {
                 "source" to "0", "from_video_id" to "",
             )
         )
-        val signed = signer.signPlaybackGet(if (single) SINGLE_TAB_ENDPOINT else TAB_ENDPOINT, values, now)
+        val signed =
+            signer.signPlaybackGet(if (single) SINGLE_TAB_ENDPOINT else TAB_ENDPOINT, values, now)
         return TabRequest(
             signed.url,
-            signed.headers + mapOf("User-Agent" to hardware.userAgent(), "Accept" to "application/json"),
+            signed.headers + mapOf(
+                "User-Agent" to hardware.userAgent(),
+                "Accept" to "application/json"
+            ),
         )
     }
 
@@ -115,7 +126,8 @@ object MobilePlayerV5 {
         return compressedRequest(PRELOAD_ENDPOINT, query, payload, now, hardware)
     }
 
-    @JvmStatic @JvmOverloads
+    @JvmStatic
+    @JvmOverloads
     fun request(
         id: String,
         deviceId: String,
@@ -135,27 +147,59 @@ object MobilePlayerV5 {
             payload.put("dr_scene", "player")
             payload.getJSONObject("biz_param").put("caller_scene", "player")
         }
-        return compressedRequest(if (legacy) LEGACY_ENDPOINT else ENDPOINT, query, payload, now, hardware)
+        return compressedRequest(
+            if (legacy) LEGACY_ENDPOINT else ENDPOINT,
+            query,
+            payload,
+            now,
+            hardware
+        )
     }
 
     /** Album metadata uses 1003, but playback only accepts the child series ID under 1001. */
     @JvmStatic
     fun requestAlbumChild(
-        route: AlbumRoute, id: String, deviceId: String, iid: String, cdid: String, now: Long, egdi: String?,
+        route: AlbumRoute,
+        id: String,
+        deviceId: String,
+        iid: String,
+        cdid: String,
+        now: Long,
+        egdi: String?,
         hardware: AndroidPlaybackProfile.Hardware,
     ): Request {
-        require(id.matches(Regex("[1-9][0-9]{0,29}")) && listOf(deviceId, iid).all { it.matches(Regex("[0-9]{1,30}")) })
-        if (route == AlbumRoute.SINGLE) return singleRequest(id, deviceId, iid, cdid, now, egdi, hardware, albumChild = true)
+        require(id.matches(Regex("[1-9][0-9]{0,29}")) && listOf(deviceId, iid).all {
+            it.matches(
+                Regex("[0-9]{1,30}")
+            )
+        })
+        if (route == AlbumRoute.SINGLE) return singleRequest(
+            id,
+            deviceId,
+            iid,
+            cdid,
+            now,
+            egdi,
+            hardware,
+            albumChild = true
+        )
         val preload = route == AlbumRoute.PRELOAD
         val payload = batchPayload(id, ALBUM_CHILD_TYPE.toString(), if (preload) 2 else 1)
             .put("dr_scene", if (preload) "preload" else "player")
         if (!preload) payload.getJSONObject("biz_param").put("caller_scene", "player")
         val query = deviceQuery(deviceId, iid, cdid, egdi, hardware)
-        return compressedRequest(if (preload) PRELOAD_ENDPOINT else ENDPOINT, query, payload, now, hardware)
+        return compressedRequest(
+            if (preload) PRELOAD_ENDPOINT else ENDPOINT,
+            query,
+            payload,
+            now,
+            hardware
+        )
     }
 
     /** 单集协议参考 Amor5207/lvguo-core 1.1.7 (59c02cc)，沿用本地播放请求组件。 */
-    @JvmStatic @JvmOverloads
+    @JvmStatic
+    @JvmOverloads
     fun requestSingle(
         id: String, deviceId: String, iid: String, cdid: String, now: Long, egdi: String?,
         hardware: AndroidPlaybackProfile.Hardware = AndroidPlaybackProfile.DEFAULT_HARDWARE,
@@ -177,9 +221,16 @@ object MobilePlayerV5 {
         val payload = JSONObject().put("biz_param", options).put("video_id", id)
         if (albumChild) {
             payload.put("content_type", ALBUM_CHILD_TYPE)
-            options.put("device_level", 3).put("disable_digg_stat", false).put("source", 9).put("from_video_id", "")
+            options.put("device_level", 3).put("disable_digg_stat", false).put("source", 9)
+                .put("from_video_id", "")
         }
-        val request = compressedRequest(SINGLE_ENDPOINT, deviceQuery(deviceId, iid, cdid, egdi, hardware), payload, now, hardware)
+        val request = compressedRequest(
+            SINGLE_ENDPOINT,
+            deviceQuery(deviceId, iid, cdid, egdi, hardware),
+            payload,
+            now,
+            hardware
+        )
         // PlayerSign 与压缩请求必须使用相同的最终查询串、正文及时间戳。
         val query = URI.create(request.url).rawQuery
         val headers = PlayerSign.headers(query, request.body, now, deviceId)
@@ -195,8 +246,10 @@ object MobilePlayerV5 {
         GZIPOutputStream(output).use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
         val body = output.toByteArray()
         val signed = signer.signPlayback(endpoint, query, body, now)
-        val headers = signed.headers + mapOf("User-Agent" to hardware.userAgent(),
-            "Accept" to "application/json", "Content-Encoding" to "gzip")
+        val headers = signed.headers + mapOf(
+            "User-Agent" to hardware.userAgent(),
+            "Accept" to "application/json", "Content-Encoding" to "gzip"
+        )
         return Request(signed.url, headers, body)
     }
 }

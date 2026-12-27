@@ -21,7 +21,8 @@ import java.util.List;
 import java.util.Map;
 
 public class DiscoveryPagingTest {
-    @BeforeClass public static void initialize() {
+    @BeforeClass
+    public static void initialize() {
         Config.initialize("{\"upstream\":{\"api_host\":\"example.invalid\"}}",
                 new File(System.getProperty("java.io.tmpdir"), "hongguo-discovery-test").getAbsolutePath(), "1234567890123456");
     }
@@ -44,11 +45,13 @@ public class DiscoveryPagingTest {
 
     private static List<String> ids(Client.Page page) {
         List<String> result = new ArrayList<>();
-        for (Object value : page.items) result.add(Json.optStr(Json.optObj(value).get("series_id"), ""));
+        for (Object value : page.items)
+            result.add(Json.optStr(Json.optObj(value).get("series_id"), ""));
         return result;
     }
 
-    @Test public void oversizedProviderPageResumesAtFirstUnconsumedRecord() {
+    @Test
+    public void oversizedProviderPageResumesAtFirstUnconsumedRecord() {
         Client.DiscoveryAccumulator first = new Client.DiscoveryAccumulator(0, 2, null, false);
         assertFalse(first.consume(data(false, 5, "1", "2", "3", "4", "5")));
         assertEquals(Arrays.asList("1", "2"), ids(first.result()));
@@ -66,7 +69,8 @@ public class DiscoveryPagingTest {
         assertFalse(last.result().hasMore);
     }
 
-    @Test public void cursorCountsRawRecordsAndKeepsProviderContinuationOnShortPages() {
+    @Test
+    public void cursorCountsRawRecordsAndKeepsProviderContinuationOnShortPages() {
         Client.DiscoveryAccumulator page = new Client.DiscoveryAccumulator(18, 18, Arrays.asList("1", "2"), false);
         assertTrue(page.consume(data(true, 36, "1", "2", "3")));
         assertEquals(Collections.singletonList("3"), ids(page.result()));
@@ -74,7 +78,8 @@ public class DiscoveryPagingTest {
         assertTrue(page.result().hasMore);
     }
 
-    @Test public void invalidRecordsAndDuplicateOnlyPagesCannotLoopForever() {
+    @Test
+    public void invalidRecordsAndDuplicateOnlyPagesCannotLoopForever() {
         Client.DiscoveryAccumulator invalid = new Client.DiscoveryAccumulator(0, 18, null, false);
         invalid.consume(data(false, 4, "", "null", "not-an-id", "18446744073709551615"));
         assertEquals(Collections.singletonList("18446744073709551615"), ids(invalid.result()));
@@ -86,7 +91,8 @@ public class DiscoveryPagingTest {
         assertEquals(2, duplicate.result().nextSkip);
     }
 
-    @Test public void emptyTailPreservesCardsAndStopsContinuation() {
+    @Test
+    public void emptyTailPreservesCardsAndStopsContinuation() {
         Client.DiscoveryAccumulator page = new Client.DiscoveryAccumulator(0, 18, null, false);
         assertTrue(page.consume(data(true, 2, "1", "2")));
         assertFalse(page.consume(data(true, 2)));
@@ -95,7 +101,8 @@ public class DiscoveryPagingTest {
         assertFalse(page.result().hasMore);
     }
 
-    @Test public void calendarContinuesPastDuplicateAndEmptyPagesWithForwardCursors() {
+    @Test
+    public void calendarContinuesPastDuplicateAndEmptyPagesWithForwardCursors() {
         Client.DiscoveryAccumulator page = new Client.DiscoveryAccumulator(18, 1, List.of("1"), false, true);
         assertTrue(page.consume(data(true, 36, "1")));
         assertTrue(page.consume(data(true, 54)));
@@ -106,7 +113,8 @@ public class DiscoveryPagingTest {
         assertFalse(page.result().retryNeeded);
     }
 
-    @Test public void calendarTreatsUnconfirmedEmptyOrDuplicateTailAsRetryable() {
+    @Test
+    public void calendarTreatsUnconfirmedEmptyOrDuplicateTailAsRetryable() {
         for (Map<String, Object> response : List.of(data(true, 18), data(true, 18, "1"))) {
             Client.DiscoveryAccumulator page = new Client.DiscoveryAccumulator(18, 18, List.of("1"), false, true);
             assertFalse(page.consume(response));
@@ -116,7 +124,8 @@ public class DiscoveryPagingTest {
         }
     }
 
-    @Test public void calendarStopsAtAnExplicitEndAndKeepsCardsFromThePreviousBatch() {
+    @Test
+    public void calendarStopsAtAnExplicitEndAndKeepsCardsFromThePreviousBatch() {
         Client.DiscoveryAccumulator page = new Client.DiscoveryAccumulator(18, 18, List.of("1"), false, true);
         assertTrue(page.consume(data(true, 36, "2")));
         assertFalse(page.consume(data(false, 36)));
@@ -126,7 +135,8 @@ public class DiscoveryPagingTest {
         assertFalse(page.result().retryNeeded);
     }
 
-    @Test public void calendarOffersExplicitRetryAtTheAdvancedCursorAfterFourDuplicateBatches() {
+    @Test
+    public void calendarOffersExplicitRetryAtTheAdvancedCursorAfterFourDuplicateBatches() {
         Client.DiscoveryAccumulator page = new Client.DiscoveryAccumulator(18, 18, List.of("1"), false, true);
         for (int cursor = 36; cursor <= 90; cursor += 18) {
             assertTrue(page.consume(data(true, cursor, "1")));
@@ -137,7 +147,8 @@ public class DiscoveryPagingTest {
         assertTrue(page.result().retryNeeded);
     }
 
-    @Test public void seenFilterKeepsBoundedNewestUniqueIds() {
+    @Test
+    public void seenFilterKeepsBoundedNewestUniqueIds() {
         List<String> ids = new ArrayList<>();
         for (int i = 1; i <= 200; i++) ids.add(String.valueOf(i));
         ids.add("1");
@@ -155,7 +166,8 @@ public class DiscoveryPagingTest {
         return history;
     }
 
-    @Test public void liveActionHintsPrioritizeCurrentRoundAndKeepHistoricalRowsForFallback() {
+    @Test
+    public void liveActionHintsPrioritizeCurrentRoundAndKeepHistoricalRowsForFallback() {
         List<String> history = channelHistory();
         Client.DiscoveryAccumulator page = new Client.DiscoveryAccumulator(18, 18, List.of("400", "900"), false);
         List<String> filters = page.filters(history);
@@ -171,7 +183,8 @@ public class DiscoveryPagingTest {
         assertEquals(List.of("400", "900", "1", "541"), page.filters(null));
     }
 
-    @Test public void comicHistoryHintsStayWithOneRoundAndNeverSuppressFallbackRows() throws Exception {
+    @Test
+    public void comicHistoryHintsStayWithOneRoundAndNeverSuppressFallbackRows() throws Exception {
         Client.RankRound round = new Client.RankRound(channelHistory());
         Client.RankPage first = round.page(0, 2, filters -> {
             assertEquals(200, filters.size());
@@ -197,7 +210,8 @@ public class DiscoveryPagingTest {
         });
     }
 
-    @Test public void firstPageCacheKeepsItsRealContinuationAndTerminalFlag() throws Exception {
+    @Test
+    public void firstPageCacheKeepsItsRealContinuationAndTerminalFlag() throws Exception {
         List<Object> rows = Json.optArr(data(false, 77, "1", "2").get("video_data"));
         String key = Safeguards.cacheKey("latest-v2", "short_play", "false", "18");
         Safeguards.cacheSet(key, new Object[]{rows, false, 77}, 600);
@@ -207,14 +221,16 @@ public class DiscoveryPagingTest {
         assertEquals(2, cached.items.size());
     }
 
-    @Test public void fallbackCursorNeverMovesBackwardOrOverflows() {
+    @Test
+    public void fallbackCursorNeverMovesBackwardOrOverflows() {
         assertEquals(23, Client.discoveryNextCursor(20, 3, 0));
         assertEquals(20, Client.discoveryNextCursor(20, 0, 100));
         assertEquals(100, Client.discoveryNextCursor(20, 3, "100"));
         assertEquals(Integer.MAX_VALUE, Client.discoveryNextCursor(Integer.MAX_VALUE - 1, 18, null));
     }
 
-    @Test public void comicRankingNormalizesListPayloadsWithoutLosingRawCellPositions() {
+    @Test
+    public void comicRankingNormalizesListPayloadsWithoutLosingRawCellPositions() {
         Map<String, Object> cells = Json.parseObject("{\"has_more\":false,\"next_offset\":3,\"cell_data\":[null,"
                 + "{\"video_data\":[{\"series_id\":18446744073709551615,\"title\":\"漫剧\"}]},"
                 + "{\"video_data\":{\"series_id\":\"2\"}}]}");
@@ -225,7 +241,8 @@ public class DiscoveryPagingTest {
         assertTrue(page.result().hasMore);
     }
 
-    @Test public void listingRequestsAreSignedByDefaultAndDisableRequiresExplicitDebugValue() {
+    @Test
+    public void listingRequestsAreSignedByDefaultAndDisableRequiresExplicitDebugValue() {
         assertTrue(Client.signedListsEnabled(null));
         assertTrue(Client.signedListsEnabled(""));
         assertTrue(Client.signedListsEnabled("true"));
@@ -234,7 +251,8 @@ public class DiscoveryPagingTest {
         assertFalse(Client.signedListsEnabled(" OFF "));
     }
 
-    @Test public void comicRoundUsesFiltersAndDoesNotSkipOrRepeatRowsBetweenPages() throws Exception {
+    @Test
+    public void comicRoundUsesFiltersAndDoesNotSkipOrRepeatRowsBetweenPages() throws Exception {
         Client.RankRound round = new Client.RankRound();
         Client.RankFetch provider = filters -> {
             List<Object> cells = new ArrayList<>();
@@ -247,17 +265,23 @@ public class DiscoveryPagingTest {
                 cell.put("video_data", Json.optArr(data(true, 0, String.valueOf(id)).get("video_data")));
                 cells.add(cell);
             }
-            if (!cells.isEmpty()) cells.add(cells.get(0)); // The provider also repeats a row inside a batch.
+            if (!cells.isEmpty())
+                cells.add(cells.get(0)); // The provider also repeats a row inside a batch.
             Map<String, Object> result = Json.obj();
-            result.put("cell_data", cells); result.put("has_more", remaining > 10);
+            result.put("cell_data", cells);
+            result.put("has_more", remaining > 10);
             result.put("next_offset", 0); // Upstream offsets are unusable.
             return result;
         };
         Client.RankPage first = round.page(0, 18, provider);
         Client.RankPage next = round.page(first.nextOffset, 18, provider);
         Client.RankPage last = round.page(next.nextOffset, 18, provider);
-        List<Object> all = new ArrayList<>(first.items); all.addAll(next.items); all.addAll(last.items);
-        assertEquals(18, first.items.size()); assertEquals(18, next.items.size()); assertEquals(4, last.items.size());
+        List<Object> all = new ArrayList<>(first.items);
+        all.addAll(next.items);
+        all.addAll(last.items);
+        assertEquals(18, first.items.size());
+        assertEquals(18, next.items.size());
+        assertEquals(4, last.items.size());
         assertFalse(last.hasMore);
         for (int i = 0; i < 40; i++) {
             assertEquals(String.valueOf(i + 1), Json.optObj(all.get(i)).get("series_id"));
@@ -265,7 +289,8 @@ public class DiscoveryPagingTest {
         }
     }
 
-    @Test public void emptyHttpSuccessMustNotMasqueradeAsEmptyCatalogue() {
+    @Test
+    public void emptyHttpSuccessMustNotMasqueradeAsEmptyCatalogue() {
         for (String body : Arrays.asList("", "  ", "{}", "null")) {
             try {
                 Client.parseApiResponse(body, 200);
@@ -278,8 +303,11 @@ public class DiscoveryPagingTest {
         assertTrue(Json.optArr(Json.optObj(genuineEmpty.get("data")).get("video_data")).isEmpty());
     }
 
-    /** 2026-11-10 实测：按完整标题搜索待上线作品，综合结果的预约卡片带官方文案与秒级时间。 */
-    @Test public void upcomingReleaseComesFromTheMatchingSearchReservationCard() {
+    /**
+     * 2026-11-10 实测：按完整标题搜索待上线作品，综合结果的预约卡片带官方文案与秒级时间。
+     */
+    @Test
+    public void upcomingReleaseComesFromTheMatchingSearchReservationCard() {
         String other = "{\"item_id_str\":\"7704905932207049999\",\"sub_info\":\"预计12月1日上线\",\"schedule_publish_time\":1796054400}";
         String match = "{\"item_id\":7704905932207049752,\"item_id_str\":\"7704905932207049752\",\"sub_info\":\" 预计11月21日上线 \",\"schedule_publish_time\":1795190400}";
         Map<String, Object> response = Json.parseObject("{\"search_tabs\":[{\"data\":[{\"video_data\":[{}]},{\"subscribe_items\":["

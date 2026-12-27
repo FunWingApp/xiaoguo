@@ -7,9 +7,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** A 1003 card identifies a collection. Only its 1001 children identify individual videos. */
+/**
+ * A 1003 card identifies a collection. Only its 1001 children identify individual videos.
+ */
 final class CreatorAlbum {
-    private CreatorAlbum() {}
+    private CreatorAlbum() {
+    }
 
     static boolean isAlbum(Map<String, Object> video) {
         return video != null && "1003".equals(Json.optStr(video.get("content_type")));
@@ -41,7 +44,8 @@ final class CreatorAlbum {
     // Search embeds only a single preview, even for a complete multi-episode album.
     static Map<String, Object> searchCard(String sid, Map<String, Object> video) {
         Map<String, Object> album = Json.optObj(video.get("album_info"));
-        if (album == null || unavailable(album) || !matches(sid, video) || !sid.equals(id(album, "album_id"))) return null;
+        if (album == null || unavailable(album) || !matches(sid, video) || !sid.equals(id(album, "album_id")))
+            return null;
         long count = Json.optLong(album.get("episode_cnt"), 0);
         String title = Json.optStr(album.get("title")).replaceAll("<[^>]+>", "").trim();
         if (count <= 0 || count > Integer.MAX_VALUE || title.isEmpty()) return null;
@@ -66,13 +70,16 @@ final class CreatorAlbum {
         return body;
     }
 
-    /** Normalize only a complete, unambiguous catalogue into the standard episode parser's input. */
+    /**
+     * Normalize only a complete, unambiguous catalogue into the standard episode parser's input.
+     */
     static Map<String, Object> videoData(String sid, Map<String, Object> response) {
         if (response == null || Json.optInt(response.get("code"), 0) != 0) return null;
         Map<String, Object> data = Json.optObj(response.get("data"));
         Map<String, Object> album = data == null ? null : Json.optObj(data.get("album_data"));
         if (album == null || !sid.equals(id(album, "album_id")) || unavailable(album)
-                || Json.optBool(data.get("has_more"), false) || Json.optBool(album.get("has_more"), false)) return null;
+                || Json.optBool(data.get("has_more"), false) || Json.optBool(album.get("has_more"), false))
+            return null;
         List<Object> rows = Json.optArr(album.get("video_detail_list"));
         if (rows.isEmpty() || rows.size() != Json.optLong(album.get("episode_cnt"), 0)) return null;
         List<Object> episodes = Json.arr();
@@ -80,10 +87,12 @@ final class CreatorAlbum {
         Set<Long> indices = new HashSet<>();
         for (Object value : rows) {
             Map<String, Object> row = Json.optObj(value);
-            if (row == null || !"1001".equals(Json.optStr(row.get("content_type"))) || unavailable(row)) return null;
+            if (row == null || !"1001".equals(Json.optStr(row.get("content_type"))) || unavailable(row))
+                return null;
             String child = id(row, "series_id");
             List<Object> videos = Json.optArr(row.get("video_list"));
-            if (child.isEmpty() || child.equals(sid) || !ids.add(child) || videos.size() != 1) return null;
+            if (child.isEmpty() || child.equals(sid) || !ids.add(child) || videos.size() != 1)
+                return null;
             Map<String, Object> video = Json.optObj(videos.get(0));
             if (video == null || !matches(child, video)) return null;
             long index = Json.optLong(video.get("vid_index"), 0);

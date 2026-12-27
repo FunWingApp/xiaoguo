@@ -18,38 +18,49 @@ import java.util.Set;
  */
 public final class Safeguards {
 
-    private Safeguards() {}
+    private Safeguards() {
+    }
 
     // ==================== 缓存 ====================
 
     /**
      * 内存缓存。
-     *
+     * <p>
      * 历史问题（内存持续增长的元凶）：只按条数判断是否清理（>20000），
      * 且**没有任何后台清扫** —— 过期条目只有在恰好被 cacheGet 命中时才会移除。
      * 意味着 6 小时 TTL 的 episodes/vmtracks 缓存实际永不回收，只增不减。
-     *
+     * <p>
      * 现在改为：访问序 LinkedHashMap（LRU）+ 条数与字节双上限 + 定时清扫过期条目。
      */
     private static final Map<String, Entry> MEM = java.util.Collections.synchronizedMap(
             new LinkedHashMap<String, Entry>(256, 0.75f, true));
 
-    /** 当前缓存总字节（近似值）。 */
+    /**
+     * 当前缓存总字节（近似值）。
+     */
     private static final java.util.concurrent.atomic.AtomicLong MEM_BYTES =
             new java.util.concurrent.atomic.AtomicLong();
 
-    /** 当前缓存条数（近似值，LinkedHashMap.size() 需加锁，故单独维护）。 */
+    /**
+     * 当前缓存条数（近似值，LinkedHashMap.size() 需加锁，故单独维护）。
+     */
     private static final java.util.concurrent.atomic.AtomicInteger MEM_TOTAL =
             new java.util.concurrent.atomic.AtomicInteger();
 
-    /** 条数上限：HG_MEM_CACHE_MAX，默认 4096。 */
+    /**
+     * 条数上限：HG_MEM_CACHE_MAX，默认 4096。
+     */
     private static final int MAX_ENTRIES = Config.num("runtime.cache.mem_max", 4096);
 
-    /** 字节上限：HG_MEM_CACHE_MAX_MB，默认 128MB。 */
+    /**
+     * 字节上限：HG_MEM_CACHE_MAX_MB，默认 128MB。
+     */
     private static final long MAX_BYTES =
             (long) Config.num("runtime.cache.mem_max_mb", 128) * 1024L * 1024L;
 
-    /** 清扫周期：HG_SWEEP_INTERVAL_MS，默认 60s。 */
+    /**
+     * 清扫周期：HG_SWEEP_INTERVAL_MS，默认 60s。
+     */
     private static final long SWEEP_INTERVAL_MS =
             Config.num("runtime.sweep_interval_ms", 60) * 1000L;
 
@@ -87,7 +98,9 @@ public final class Safeguards {
         }
     }
 
-    /** 拼接缓存键（对齐 JS 的 parts.map(String).join(':')）。 */
+    /**
+     * 拼接缓存键（对齐 JS 的 parts.map(String).join(':')）。
+     */
     public static String cacheKey(Object... parts) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < parts.length; i++) {
@@ -123,7 +136,9 @@ public final class Safeguards {
         return hit.val;
     }
 
-    /** 缓存写入。ttl 单位为秒，<=0 表示不缓存。 */
+    /**
+     * 缓存写入。ttl 单位为秒，<=0 表示不缓存。
+     */
     public static void cacheSet(String key, Object val, long ttlSec) {
         if (ttlSec <= 0) return;
         long expire = System.currentTimeMillis() + ttlSec * 1000L;
@@ -152,7 +167,9 @@ public final class Safeguards {
         }
     }
 
-    /** 清扫所有过期条目。 */
+    /**
+     * 清扫所有过期条目。
+     */
     static void sweep() {
         long now = System.currentTimeMillis();
         synchronized (MEM) {
@@ -168,7 +185,9 @@ public final class Safeguards {
         }
     }
 
-    /** 裁剪到上限内（按 LRU 顺序从头淘汰）。 */
+    /**
+     * 裁剪到上限内（按 LRU 顺序从头淘汰）。
+     */
     private static void trim() {
         synchronized (MEM) {
             java.util.Iterator<Map.Entry<String, Entry>> it = MEM.entrySet().iterator();
@@ -184,7 +203,7 @@ public final class Safeguards {
 
     /**
      * 估算缓存值的近似字节数。
-     *
+     * <p>
      * 只做量级估算即可（目的是别让单个大value 撑爆堆，不是精确计量）：
      * 字符串按 UTF-16 估2 字节/字符 + 对象头，集合按元素个数摊。
      * 带深度上限，防止自引用结构导致栈溢出。
@@ -267,7 +286,9 @@ public final class Safeguards {
 
     private static final Throttle THROTTLE = new Throttle();
 
-    public static Throttle throttle() { return THROTTLE; }
+    public static Throttle throttle() {
+        return THROTTLE;
+    }
 
     // ==================== 风控识别 ====================
 
@@ -278,31 +299,53 @@ public final class Safeguards {
     private static final List<String> RISK_KEYWORDS = Arrays.asList(
             "verify", "captcha", "risk", "频繁", "稍后", "验证", "rate limit", "too many");
 
-    /** 风控 / 登录态失效异常。 */
+    /**
+     * 风控 / 登录态失效异常。
+     */
     public static class ApiError extends RuntimeException {
-        /** 附加在响应里的诊断字段（safe_response）。 */
+        /**
+         * 附加在响应里的诊断字段（safe_response）。
+         */
         public Map<String, Object> safeResponse;
-        /** 附加的诊断字段（response）。 */
+        /**
+         * 附加的诊断字段（response）。
+         */
         public Map<String, Object> diagnostic;
-        /** 附加的结构描述（model_shape）。 */
+        /**
+         * 附加的结构描述（model_shape）。
+         */
         public Map<String, Object> modelShape;
 
-        public ApiError(String msg) { super(msg); }
+        public ApiError(String msg) {
+            super(msg);
+        }
     }
 
-    /** 风控 / 限流。 */
+    /**
+     * 风控 / 限流。
+     */
     public static final class RiskControlError extends ApiError {
-        public RiskControlError(String msg) { super(msg); }
+        public RiskControlError(String msg) {
+            super(msg);
+        }
     }
 
-    /** 登录态失效。 */
+    /**
+     * 登录态失效。
+     */
     public static final class AuthExpiredError extends ApiError {
-        public AuthExpiredError(String msg) { super(msg); }
+        public AuthExpiredError(String msg) {
+            super(msg);
+        }
     }
 
-    /** 上游未返回预期内容。 */
+    /**
+     * 上游未返回预期内容。
+     */
     public static final class UpstreamResponseError extends ApiError {
-        public UpstreamResponseError(String msg) { super(msg); }
+        public UpstreamResponseError(String msg) {
+            super(msg);
+        }
     }
 
     /**
@@ -318,7 +361,11 @@ public final class Safeguards {
 
         boolean knownRisk = code != null && RISK_CODES.contains(code);
         boolean riskKeyword = false;
-        for (String w : RISK_KEYWORDS) if (msg.contains(w)) { riskKeyword = true; break; }
+        for (String w : RISK_KEYWORDS)
+            if (msg.contains(w)) {
+                riskKeyword = true;
+                break;
+            }
         if (knownRisk || (code != null && code != 0 && riskKeyword)) {
             RiskControlError err = new RiskControlError("风控/限流 (code=" + code + ")");
             Map<String, Object> safe = Json.obj();
@@ -331,7 +378,11 @@ public final class Safeguards {
 
         boolean knownAuth = code != null && AUTH_CODES.contains(code);
         boolean authKeyword = false;
-        for (String w : AUTH_KEYWORDS) if (msg.contains(w)) { authKeyword = true; break; }
+        for (String w : AUTH_KEYWORDS)
+            if (msg.contains(w)) {
+                authKeyword = true;
+                break;
+            }
         if (knownAuth || (code != null && code != 0 && authKeyword)) {
             AuthExpiredError err = new AuthExpiredError("登录态失效 (code=" + code + ")");
             Map<String, Object> safe = Json.obj();
@@ -353,14 +404,16 @@ public final class Safeguards {
     // ==================== 设备身份池 ====================
 
     private static final String[] UA_TEMPLATES = {
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
-        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36",
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36",
     };
 
     private static final SecureRandom RND = new SecureRandom();
 
-    /** 池中的一个设备身份。 */
+    /**
+     * 池中的一个设备身份。
+     */
     public static final class PoolDevice {
         public final Map<String, Object> query;
         public final String userAgent;
@@ -371,27 +424,35 @@ public final class Safeguards {
         }
     }
 
-    /** 设备身份池。 */
+    /**
+     * 设备身份池。
+     */
     public static final class DevicePool {
         private final List<PoolDevice> devices;
         private int idx = 0;
 
-        DevicePool(List<PoolDevice> devices) { this.devices = devices; }
+        DevicePool(List<PoolDevice> devices) {
+            this.devices = devices;
+        }
 
-        public PoolDevice current() { return devices.get(idx % devices.size()); }
+        public PoolDevice current() {
+            return devices.get(idx % devices.size());
+        }
 
         public PoolDevice rotate() {
             idx = (idx + 1) % devices.size();
             return devices.get(idx);
         }
 
-        public int size() { return devices.size(); }
+        public int size() {
+            return devices.size();
+        }
     }
 
     /**
      * 设备身份池：分散 device_id / cdid，降低风控。
      * size<=0 或托管模式时返回 null（单设备，直接沿用 baseQuery 里的稳定 device_id）。
-     *
+     * <p>
      * 注：这里刻意不为每个池设备生成 iid —— 实测随机 iid 与 device_id 不匹配时，
      * 上游会直接返回空响应（风控拦截）。
      */
@@ -413,7 +474,9 @@ public final class Safeguards {
         return new DevicePool(devices);
     }
 
-    /** [0, n) 的随机长整数（对应 JS 的 randomBytes(8).readBigUInt64BE() % n）。 */
+    /**
+     * [0, n) 的随机长整数（对应 JS 的 randomBytes(8).readBigUInt64BE() % n）。
+     */
     private static long rnd(long n) {
         long v = RND.nextLong() & 0x7FFFFFFFFFFFFFFFL;
         return v % n;

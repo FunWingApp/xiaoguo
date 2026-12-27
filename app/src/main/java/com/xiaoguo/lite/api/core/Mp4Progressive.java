@@ -7,9 +7,13 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** Conservative, bounded non-fragmented MP4 index validation and same-size signalling repair. */
+/**
+ * Conservative, bounded non-fragmented MP4 index validation and same-size signalling repair.
+ */
 public final class Mp4Progressive {
-    private Mp4Progressive() {}
+    private Mp4Progressive() {
+    }
+
     public static final int MAX_SAMPLES = 250_000;
     public static final int MAX_SAMPLE_BYTES = 8 * 1024 * 1024;
     private static final Set<String> CONTAINERS = new HashSet<>(Arrays.asList(
@@ -24,6 +28,7 @@ public final class Mp4Progressive {
         public final byte[] clearMoov;
         public final Mp4.Analysis analysis;
         public final Set<Long> encryptedTrackIds;
+
         private Index(byte[] clearMoov, Mp4.Analysis analysis, Set<Long> encrypted) {
             this.clearMoov = clearMoov;
             this.analysis = analysis;
@@ -31,7 +36,9 @@ public final class Mp4Progressive {
         }
     }
 
-    /** Input contains exactly one moov. No byte is removed and no media offset is changed. */
+    /**
+     * Input contains exactly one moov. No byte is removed and no media offset is changed.
+     */
     public static Index inspect(byte[] moovBytes, long absoluteStart, boolean encrypted) {
         if (moovBytes.length < 8 || moovBytes.length > 16 * 1024 * 1024) fail();
         Parser parser = new Parser(moovBytes);
@@ -67,7 +74,10 @@ public final class Mp4Progressive {
             Node chunks = stbl.child("stco");
             int width = 4;
             if (chunks != null && stbl.child("co64") != null) fail();
-            if (chunks == null) { chunks = required(stbl, "co64"); width = 8; }
+            if (chunks == null) {
+                chunks = required(stbl, "co64");
+                width = 8;
+            }
             long chunkCount = table(moovBytes, chunks, width);
             if (chunkCount < 1 || chunkCount > samples) fail();
             Node stsc = required(stbl, "stsc");
@@ -77,7 +87,8 @@ public final class Mp4Progressive {
                 int at = stsc.payload + 8 + i * 12;
                 long first = u32(moovBytes, at), perChunk = u32(moovBytes, at + 4);
                 if ((i == 0 && first != 1) || first <= previous || first > chunkCount
-                        || perChunk < 1 || perChunk > samples || u32(moovBytes, at + 8) != 1) fail();
+                        || perChunk < 1 || perChunk > samples || u32(moovBytes, at + 8) != 1)
+                    fail();
                 previous = first;
             }
             Node stsd = required(stbl, "stsd");
@@ -87,14 +98,16 @@ public final class Mp4Progressive {
             if (protectedEntry) {
                 if (!encrypted || !encryptedIds.add(trackId)) fail();
                 Node sinf = required(entry, "sinf"), frma = required(sinf, "frma"), schm = required(sinf, "schm");
-                requirePayload(frma, 4); requirePayload(schm, 8);
+                requirePayload(frma, 4);
+                requirePayload(schm, 8);
                 String original = text(moovBytes, frma.payload);
                 if (!("encv".equals(entry.type) ? VISUAL : AUDIO).contains(original)
                         || !"cenc".equals(text(moovBytes, schm.payload + 4))) fail();
                 Node senc = required(stbl, "senc");
                 requirePayload(senc, 8);
                 // Existing cipher is full-sample AES-CTR. Subsample/pattern encryption cannot be inferred safely.
-                if (u32(moovBytes, senc.payload) != 0 || u32(moovBytes, senc.payload + 4) != samples) fail();
+                if (u32(moovBytes, senc.payload) != 0 || u32(moovBytes, senc.payload + 4) != samples)
+                    fail();
                 long ivBytes = senc.end - senc.payload - 8;
                 if (ivBytes != samples * 8 && ivBytes != samples * 16) fail();
                 entry.clearType = original;
@@ -111,7 +124,8 @@ public final class Mp4Progressive {
         for (Mp4.Track track : analysis.tracks) {
             totalSamples += track.sampleCount;
             if (totalSamples > MAX_SAMPLES || !trackIds.add(track.trackId)
-                    || track.offsets.length != track.sampleCount || track.sizes.length != track.sampleCount) fail();
+                    || track.offsets.length != track.sampleCount || track.sizes.length != track.sampleCount)
+                fail();
             if (encryptedIds.contains(track.trackId)
                     && (track.ivs == null || track.ivs.length != track.sampleCount)) fail();
         }
@@ -122,57 +136,95 @@ public final class Mp4Progressive {
 
     private static void rewrite(byte[] clear, Node node) {
         if (node.clearType != null) putType(clear, node.start + 4, node.clearType);
-        if (FREE.contains(node.type)) { putType(clear, node.start + 4, "free"); return; }
+        if (FREE.contains(node.type)) {
+            putType(clear, node.start + 4, "free");
+            return;
+        }
         for (Node child : node.children) rewrite(clear, child);
     }
+
     private static void putType(byte[] bytes, int at, String type) {
         System.arraycopy(type.getBytes(StandardCharsets.ISO_8859_1), 0, bytes, at, 4);
     }
+
     private static long table(byte[] bytes, Node n, int width) {
         requirePayload(n, 8);
         long count = u32(bytes, n.payload + 4);
         if (count > MAX_SAMPLES || n.end - n.payload != 8 + count * width) fail();
         return count;
     }
+
     private static Node required(Node n, String type) {
-        Node child = n.child(type); if (child == null) fail(); return child;
+        Node child = n.child(type);
+        if (child == null) fail();
+        return child;
     }
-    private static void requirePayload(Node n, int length) { if (n.end - n.payload < length) fail(); }
-    private static void fail() { throw new IllegalArgumentException("渐进媒体索引或加密布局暂不支持"); }
-    private static void fail(String reason) { throw new IllegalArgumentException(reason); }
-    private static String text(byte[] bytes, int at) { return new String(bytes, at, 4, StandardCharsets.ISO_8859_1); }
+
+    private static void requirePayload(Node n, int length) {
+        if (n.end - n.payload < length) fail();
+    }
+
+    private static void fail() {
+        throw new IllegalArgumentException("渐进媒体索引或加密布局暂不支持");
+    }
+
+    private static void fail(String reason) {
+        throw new IllegalArgumentException(reason);
+    }
+
+    private static String text(byte[] bytes, int at) {
+        return new String(bytes, at, 4, StandardCharsets.ISO_8859_1);
+    }
+
     private static long u32(byte[] bytes, int at) {
         return ((long) (bytes[at] & 255) << 24) | ((long) (bytes[at + 1] & 255) << 16)
                 | ((long) (bytes[at + 2] & 255) << 8) | (bytes[at + 3] & 255);
     }
+
     private static final class Node {
         final int start, payload, end;
         final String type;
         String clearType;
         List<Node> children = new ArrayList<>();
+
         Node(int start, int payload, int end, String type) {
-            this.start = start; this.payload = payload; this.end = end; this.type = type;
+            this.start = start;
+            this.payload = payload;
+            this.end = end;
+            this.type = type;
         }
+
         Node child(String wanted) {
             Node found = null;
-            for (Node n : children) if (wanted.equals(n.type)) { if (found != null) fail(); found = n; }
+            for (Node n : children)
+                if (wanted.equals(n.type)) {
+                    if (found != null) fail();
+                    found = n;
+                }
             return found;
         }
     }
+
     private static final class Parser {
         final byte[] bytes;
         int boxes;
-        Parser(byte[] bytes) { this.bytes = bytes; }
+
+        Parser(byte[] bytes) {
+            this.bytes = bytes;
+        }
+
         List<Node> boxes(int from, int end, int depth) {
             if (depth > 16) fail();
             List<Node> out = new ArrayList<>();
             int at = from;
             while (at < end) {
                 if (end - at < 8 || ++boxes > 100_000) fail();
-                long size = u32(bytes, at); int header = 8;
+                long size = u32(bytes, at);
+                int header = 8;
                 if (size == 1) {
                     if (end - at < 16 || u32(bytes, at + 8) != 0) fail();
-                    size = u32(bytes, at + 12); header = 16;
+                    size = u32(bytes, at + 12);
+                    header = 16;
                 }
                 if (size < header || size > end - at) fail();
                 String type = text(bytes, at + 4);
@@ -192,7 +244,8 @@ public final class Mp4Progressive {
                 }
                 if (CONTAINERS.contains(type)) n.children = boxes(n.payload, n.end, depth + 1);
                 else if ("stsd".equals(type)) {
-                    requirePayload(n, 8); n.children = boxes(n.payload + 8, n.end, depth + 1);
+                    requirePayload(n, 8);
+                    n.children = boxes(n.payload + 8, n.end, depth + 1);
                 } else if (VISUAL.contains(type) || AUDIO.contains(type) || "encv".equals(type) || "enca".equals(type)) {
                     boolean visual = VISUAL.contains(type) || "encv".equals(type);
                     int fixed = visual ? 78 : 28;
@@ -200,7 +253,8 @@ public final class Mp4Progressive {
                     if (!visual && (bytes[n.payload + 8] != 0 || bytes[n.payload + 9] != 0)) fail();
                     n.children = boxes(n.payload + fixed, n.end, depth + 1);
                 }
-                out.add(n); at = n.end;
+                out.add(n);
+                at = n.end;
             }
             return out;
         }

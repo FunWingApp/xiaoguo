@@ -3,6 +3,7 @@ package com.xiaoguo.lite.api.core;
 
 import com.xiaoguo.lite.api.playback.AndroidPlaybackProfile;
 import com.xiaoguo.lite.api.util.Crypto;
+
 import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -17,14 +18,17 @@ import java.util.Arrays;
  * 其算法注明参考 Xanerix/guoapp {@code ad8dc125}（GPL-3.0）。
  */
 public final class PlayerSign {
-    private PlayerSign() {}
+    private PlayerSign() {
+    }
+
     private static final java.security.SecureRandom RANDOM = new java.security.SecureRandom();
 
     public static java.util.Map<String, String> headers(String query, byte[] body, long now, String deviceId) {
         if (query == null || body == null || deviceId == null || !deviceId.matches("[0-9]{1,30}"))
             throw new IllegalArgumentException("播放器签名参数无效");
         long timestamp = now / 1000;
-        byte[] nonce = new byte[11]; RANDOM.nextBytes(nonce);
+        byte[] nonce = new byte[11];
+        RANDOM.nextBytes(nonce);
         java.util.Map<String, String> headers = new java.util.LinkedHashMap<>();
         headers.put("x-khronos", String.valueOf(timestamp));
         headers.put("x-ss-req-ticket", String.valueOf(now));
@@ -35,30 +39,48 @@ public final class PlayerSign {
         return headers;
     }
 
-    private static byte[] utf8(String value) { return value.getBytes(StandardCharsets.UTF_8); }
+    private static byte[] utf8(String value) {
+        return value.getBytes(StandardCharsets.UTF_8);
+    }
+
     private static byte[] join(byte[]... values) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         for (byte[] value : values) out.write(value, 0, value.length);
         return out.toByteArray();
     }
+
     private static byte[] varint(long value) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        while ((value & ~127L) != 0) { out.write(((int) value & 127) | 128); value >>>= 7; }
+        while ((value & ~127L) != 0) {
+            out.write(((int) value & 127) | 128);
+            value >>>= 7;
+        }
         out.write((int) value);
         return out.toByteArray();
     }
-    private static byte[] number(int field, long value) { return join(varint(field * 8L), varint(value)); }
+
+    private static byte[] number(int field, long value) {
+        return join(varint(field * 8L), varint(value));
+    }
+
     private static byte[] field(int field, byte[] value) {
         return join(varint(field * 8L + 2), varint(value.length), value);
     }
-    private static byte[] text(int field, String value) { return field(field, utf8(value)); }
+
+    private static byte[] text(int field, String value) {
+        return field(field, utf8(value));
+    }
+
     private static byte[] pad(byte[] data) {
         int n = 16 - data.length % 16;
         byte[] result = Arrays.copyOf(data, data.length + n);
         Arrays.fill(result, data.length, result.length, (byte) n);
         return result;
     }
-    private static ByteBuffer little(byte[] data) { return ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN); }
+
+    private static ByteBuffer little(byte[] data) {
+        return ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN);
+    }
 
     static String gorgon(String query, byte[] body, long timestamp) {
         byte[] data = new byte[20];
@@ -82,7 +104,8 @@ public final class PlayerSign {
         ByteBuffer bytes = little(digest);
         long left = bytes.getLong(0), right = bytes.getLong(8);
         long[] queue = new long[36], keys = new long[34];
-        queue[0] = bytes.getLong(16); queue[1] = bytes.getLong(24);
+        queue[0] = bytes.getLong(16);
+        queue[1] = bytes.getLong(24);
         for (int i = 0; i < keys.length; i++) {
             keys[i] = left;
             long mixed = (Long.rotateRight(right, 8) + left) ^ i;
@@ -93,12 +116,14 @@ public final class PlayerSign {
         byte[] data = pad(utf8(timestamp + "-1611921764-8662"));
         ByteBuffer buffer = little(data);
         for (int offset = 0; offset < data.length; offset += 16) {
-            left = buffer.getLong(offset); right = buffer.getLong(offset + 8);
+            left = buffer.getLong(offset);
+            right = buffer.getLong(offset + 8);
             for (long key : keys) {
                 right = key ^ (left + Long.rotateRight(right, 8));
                 left = right ^ Long.rotateLeft(left, 3);
             }
-            buffer.putLong(offset, left); buffer.putLong(offset + 8, right);
+            buffer.putLong(offset, left);
+            buffer.putLong(offset + 8, right);
         }
         return java.util.Base64.getEncoder().encodeToString(join(prefix, data));
     }
@@ -137,9 +162,11 @@ public final class PlayerSign {
             for (long round : rounds) {
                 long next = left ^ (Long.rotateLeft(right, 1) & Long.rotateLeft(right, 8))
                         ^ Long.rotateLeft(right, 2) ^ round;
-                left = right; right = next;
+                left = right;
+                right = next;
             }
-            buffer.putLong(offset, left); buffer.putLong(offset + 8, right);
+            buffer.putLong(offset, left);
+            buffer.putLong(offset + 8, right);
         }
         return data;
     }
@@ -152,7 +179,9 @@ public final class PlayerSign {
             for (int i = 0; i < data.length; i++) data[i] ^= xor[i % xor.length];
             data = join(xor, data);
             for (int left = 0, right = data.length - 1; left < right; left++, right--) {
-                byte swap = data[left]; data[left] = data[right]; data[right] = swap;
+                byte swap = data[left];
+                data[left] = data[right];
+                data[right] = swap;
             }
             byte[] container = pad(join(Crypto.unhex("a6e783ee7001100918"), data, Crypto.unhex("567b")));
             javax.crypto.Cipher cipher = javax.crypto.Cipher.getInstance("AES/CBC/NoPadding");

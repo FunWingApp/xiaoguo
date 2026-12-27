@@ -86,11 +86,17 @@ fun PlayerScreen(start: Watch, tv: Boolean, onClose: () -> Unit) {
     BackHandler(onBack = onClose)
     LaunchedEffect(attempt) {
         error = null
-        try { episodes = Catalog.episodes(start.show.id) }
-        catch (e: CancellationException) { throw e }
-        catch (e: Exception) { error = t("Could not load episodes. Check the connection.", "剧集加载失败，请检查网络。") }
+        try {
+            episodes = Catalog.episodes(start.show.id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = t("Could not load episodes. Check the connection.", "剧集加载失败，请检查网络。")
+        }
     }
-    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+    Box(Modifier
+        .fillMaxSize()
+        .background(Color.Black), contentAlignment = Alignment.Center) {
         when {
             episodes.isNotEmpty() -> Playing(start, episodes, tv, onClose)
             error != null -> Message(error!!) { attempt++ }
@@ -101,7 +107,15 @@ fun PlayerScreen(start: Watch, tv: Boolean, onClose: () -> Unit) {
 
 /** Addresses are signed, so they are kept out of the log. */
 internal fun logFailure(what: String, e: Throwable) {
-    Log.w("XGPlay", "$what: ${e.javaClass.simpleName}: ${e.message?.replace(Regex("https?://\\S+"), "<address>")}\n" + Log.getStackTraceString(e).replace(Regex("https?://\\S+"), "<address>"))
+    Log.w(
+        "XGPlay",
+        "$what: ${e.javaClass.simpleName}: ${
+            e.message?.replace(
+                Regex("https?://\\S+"),
+                "<address>"
+            )
+        }\n" + Log.getStackTraceString(e).replace(Regex("https?://\\S+"), "<address>")
+    )
 }
 
 private enum class Sheet { EPISODES, QUALITY, SEND }
@@ -118,11 +132,16 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
     val player = remember {
         // Start after half a second is buffered; keep the usual amount buffered while playing.
         val loadControl = DefaultLoadControl.Builder().setBufferDurationsMs(
-            DefaultLoadControl.DEFAULT_MIN_BUFFER_MS, DefaultLoadControl.DEFAULT_MAX_BUFFER_MS, 500, 1500,
+            DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
+            DefaultLoadControl.DEFAULT_MAX_BUFFER_MS,
+            500,
+            1500,
         ).build()
-        ExoPlayer.Builder(context).setLoadControl(loadControl).setHandleAudioBecomingNoisy(true).setAudioAttributes(
-            AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true,
-        ).build()
+        ExoPlayer.Builder(context).setLoadControl(loadControl).setHandleAudioBecomingNoisy(true)
+            .setAudioAttributes(
+                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true,
+            ).build()
     }
     var loaded by remember { mutableIntStateOf(-1) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -144,12 +163,17 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
 
     fun save() {
         // A finished episode restarts from the beginning next time.
-        val at = if (player.playbackState == Player.STATE_ENDED) 0L else player.currentPosition.coerceAtLeast(0)
+        val at =
+            if (player.playbackState == Player.STATE_ENDED) 0L else player.currentPosition.coerceAtLeast(
+                0
+            )
         if (loaded >= 0) Store.record(Watch(show, loaded, at))
     }
+
     fun go(target: Int) {
         if (target in episodes.indices) scope.launch { pager.animateScrollToPage(target) }
     }
+
     // Reopens the episode at the same place; anything already opened has the old quality.
     fun useQuality(quality: String) {
         if (quality == Store.quality) return
@@ -159,7 +183,11 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
         left.close()
         attempt++
     }
-    fun toggle() { if (player.isPlaying) player.pause() else player.play() }
+
+    fun toggle() {
+        if (player.isPlaying) player.pause() else player.play()
+    }
+
     fun seekBy(ms: Long) = player.seekTo((player.currentPosition + ms).coerceAtLeast(0))
 
     val currentPage by rememberUpdatedState(page)
@@ -169,10 +197,15 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
                 buffering = state == Player.STATE_BUFFERING || state == Player.STATE_IDLE
                 if (state == Player.STATE_ENDED && loaded == currentPage) go(currentPage + 1)
             }
+
             override fun onRenderedFirstFrame() {
                 Log.i("XGPlay", "first picture: ${SystemClock.elapsedRealtime() - requestedAt} ms")
             }
-            override fun onPlayWhenReadyChanged(ready: Boolean, reason: Int) { playing = ready }
+
+            override fun onPlayWhenReadyChanged(ready: Boolean, reason: Int) {
+                playing = ready
+            }
+
             override fun onPlayerError(e: PlaybackException) {
                 resumeAt = currentPage to player.currentPosition
                 logFailure("playback failed", e)
@@ -199,11 +232,13 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
             val kept = left.take(page)
             if (kept != null) upcoming.close()
             val ready = kept ?: upcoming.take(page)
-            Log.i("XGPlay", "episode ${page + 1}: " + when {
-                kept != null -> "still open from before"
-                ready != null -> "preloaded, waited ${SystemClock.elapsedRealtime() - requestedAt} ms"
-                else -> "loading"
-            })
+            Log.i(
+                "XGPlay", "episode ${page + 1}: " + when {
+                    kept != null -> "still open from before"
+                    ready != null -> "preloaded, waited ${SystemClock.elapsedRealtime() - requestedAt} ms"
+                    else -> "loading"
+                }
+            )
             video = ready ?: Catalog.prepare(episodes[page], show.id)
             handle = videoSourceHandleFor(video)
             player.setMediaSource(handle.mediaSource)
@@ -245,20 +280,28 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
         if (loaded < 0 || next !in episodes.indices) return@LaunchedEffect
         // Wait until this episode has some margin, so the next one does not slow it down.
         while (!(player.playbackState == Player.STATE_READY &&
-                enoughBuffered(player.totalBufferedDuration, player.duration - player.currentPosition))) delay(500)
+                    enoughBuffered(
+                        player.totalBufferedDuration,
+                        player.duration - player.currentPosition
+                    ))
+        ) delay(500)
         upcoming.start(next) { left.take(next) ?: Catalog.prepare(episodes[next], show.id) }
     }
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) { save(); player.pause() }
+            if (event == Lifecycle.Event.ON_STOP) {
+                save(); player.pause()
+            }
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
     LaunchedEffect(controls, touched, playing, sheet) {
-        if (controls && playing && sheet == null) { delay(5000); controls = false }
+        if (controls && playing && sheet == null) {
+            delay(5000); controls = false
+        }
     }
     LaunchedEffect(controls, sheet) {
         if (tv && sheet == null) {
@@ -276,7 +319,8 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
         val entered = fullscreen
         if (entered) {
             activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            bars?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            bars?.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             bars?.hide(WindowInsetsCompat.Type.systemBars())
         }
         onDispose {
@@ -291,39 +335,49 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
 
     val marginX = if (tv) TvMarginX else PhoneMargin
     val marginY = if (tv) TvMarginY else 16.dp
-    Box(Modifier.fillMaxSize().onPreviewKeyEvent { event ->
-        val native = event.nativeKeyEvent
-        if (native.action != KeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
-        touched++
-        when (native.keyCode) {
-            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> toggle()
-            KeyEvent.KEYCODE_MEDIA_NEXT -> go(page + 1)
-            KeyEvent.KEYCODE_MEDIA_PREVIOUS -> go(page - 1)
-            else -> {
-                if (controls) return@onPreviewKeyEvent false
-                when (native.keyCode) {
-                    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> controls = true
-                    KeyEvent.KEYCODE_DPAD_LEFT -> seekBy(-5_000)
-                    KeyEvent.KEYCODE_DPAD_RIGHT -> seekBy(5_000)
-                    KeyEvent.KEYCODE_DPAD_UP -> go(page - 1)
-                    KeyEvent.KEYCODE_DPAD_DOWN -> go(page + 1)
-                    else -> return@onPreviewKeyEvent false
+    Box(Modifier
+        .fillMaxSize()
+        .onPreviewKeyEvent { event ->
+            val native = event.nativeKeyEvent
+            if (native.action != KeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
+            touched++
+            when (native.keyCode) {
+                KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> toggle()
+                KeyEvent.KEYCODE_MEDIA_NEXT -> go(page + 1)
+                KeyEvent.KEYCODE_MEDIA_PREVIOUS -> go(page - 1)
+                else -> {
+                    if (controls) return@onPreviewKeyEvent false
+                    when (native.keyCode) {
+                        KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> controls = true
+                        KeyEvent.KEYCODE_DPAD_LEFT -> seekBy(-5_000)
+                        KeyEvent.KEYCODE_DPAD_RIGHT -> seekBy(5_000)
+                        KeyEvent.KEYCODE_DPAD_UP -> go(page - 1)
+                        KeyEvent.KEYCODE_DPAD_DOWN -> go(page + 1)
+                        else -> return@onPreviewKeyEvent false
+                    }
                 }
             }
+            true
         }
-        true
-    }.focusRequester(rootFocus).focusable()) {
+        .focusRequester(rootFocus)
+        .focusable()) {
         // Swipe up for the next episode, down for the previous one.
         VerticalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = !tv) { index ->
-            Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { controls = !controls } },
-                contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) { detectTapGestures { controls = !controls } },
+                contentAlignment = Alignment.Center
+            ) {
                 if (index == loaded) AndroidView(
-                    factory = { PlayerView(it).apply {
-                        useController = false
-                        keepScreenOn = true
-                        isFocusable = false
-                        descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
-                    } },
+                    factory = {
+                        PlayerView(it).apply {
+                            useController = false
+                            keepScreenOn = true
+                            isFocusable = false
+                            descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
+                        }
+                    },
                     update = { it.player = player },
                     onRelease = { it.player = null },
                     modifier = Modifier.fillMaxSize(),
@@ -342,76 +396,153 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
             val edges = if (wide) WindowInsets.safeDrawing else steadyInsets()
             val heading: @Composable (Modifier) -> Unit = { modifier ->
                 Column(modifier) {
-                    Text(show.title, color = Color.White, style = MaterialTheme.typography.titleMedium)
-                    Text(t("Episode ${page + 1} of ${episodes.size}", "第 ${page + 1} / ${episodes.size} 集"), color = Color.LightGray,
-                        style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        show.title,
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        t(
+                            "Episode ${page + 1} of ${episodes.size}",
+                            "第 ${page + 1} / ${episodes.size} 集"
+                        ), color = Color.LightGray,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                 }
             }
-            Column(Modifier.align(Alignment.TopStart).fillMaxWidth().background(Color(0x99000000))
-                .windowInsetsPadding(edges.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                .padding(marginX, marginY)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (!tv) IconPill(R.drawable.ic_back, t("Back", "返回")) {
-                    if (fullscreen) fullscreen = false else onClose()
-                }
-                IconPill(R.drawable.ic_list, t("Episodes", "选集"), Modifier.padding(start = if (tv) 0.dp else 8.dp)) {
-                    sheet = Sheet.EPISODES
-                }
-                if (wide) heading(Modifier.weight(1f).padding(horizontal = 12.dp))
-                else Spacer(Modifier.weight(1f))
-                val followed = Store.followed.any { it.id == show.id }
-                IconPill(if (followed) R.drawable.ic_library else R.drawable.ic_star_outline,
-                    if (followed) t("Unfollow", "取消追剧") else t("Follow", "追剧"),
-                    tint = if (followed) Tangerine else Color.White) {
-                    Store.toggleFollow(show)
-                    Toast.makeText(context, if (followed) t("Unfollowed", "已取消追剧") else t("Followed", "已追剧"),
-                        Toast.LENGTH_SHORT).show()
-                }
-                if (!tv) IconPill(R.drawable.ic_cast, t("Send to TV", "投到电视"), Modifier.padding(start = 8.dp)) {
-                    player.pause()
-                    save()
-                    sheet = Sheet.SEND
-                }
-            }
-            if (!wide) heading(Modifier.padding(top = 8.dp))
-            }
-            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color(0x99000000))
-                .windowInsetsPadding(edges.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-                .padding(marginX, marginY)) {
+            Column(
+                Modifier
+                    .align(Alignment.TopStart)
+                    .fillMaxWidth()
+                    .background(Color(0x99000000))
+                    .windowInsetsPadding(edges.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                    .padding(marginX, marginY)
+            ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${clock(position)} / ${clock(duration)}", Modifier.weight(1f), color = Color.White,
-                        style = MaterialTheme.typography.bodyMedium)
-                    Pill(qualityLabel(Store.quality), Modifier.padding(end = 8.dp)) { sheet = Sheet.QUALITY }
+                    if (!tv) IconPill(R.drawable.ic_back, t("Back", "返回")) {
+                        if (fullscreen) fullscreen = false else onClose()
+                    }
+                    IconPill(
+                        R.drawable.ic_list,
+                        t("Episodes", "选集"),
+                        Modifier.padding(start = if (tv) 0.dp else 8.dp)
+                    ) {
+                        sheet = Sheet.EPISODES
+                    }
+                    if (wide) heading(Modifier
+                        .weight(1f)
+                        .padding(horizontal = 12.dp))
+                    else Spacer(Modifier.weight(1f))
+                    val followed = Store.followed.any { it.id == show.id }
+                    IconPill(
+                        if (followed) R.drawable.ic_library else R.drawable.ic_star_outline,
+                        if (followed) t("Unfollow", "取消追剧") else t("Follow", "追剧"),
+                        tint = if (followed) Tangerine else Color.White
+                    ) {
+                        Store.toggleFollow(show)
+                        Toast.makeText(
+                            context,
+                            if (followed) t("Unfollowed", "已取消追剧") else t(
+                                "Followed",
+                                "已追剧"
+                            ),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                    if (!tv) IconPill(
+                        R.drawable.ic_cast,
+                        t("Send to TV", "投到电视"),
+                        Modifier.padding(start = 8.dp)
+                    ) {
+                        player.pause()
+                        save()
+                        sheet = Sheet.SEND
+                    }
+                }
+                if (!wide) heading(Modifier.padding(top = 8.dp))
+            }
+            Column(
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .background(Color(0x99000000))
+                    .windowInsetsPadding(edges.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                    .padding(marginX, marginY)
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "${clock(position)} / ${clock(duration)}",
+                        Modifier.weight(1f),
+                        color = Color.White,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Pill(qualityLabel(Store.quality), Modifier.padding(end = 8.dp)) {
+                        sheet = Sheet.QUALITY
+                    }
                     // On TV this saves a trip out of the player to Settings.
-                    if (tv) Pill(if (Store.danmaku) t("Comments: On", "滚动评论：开") else t("Comments: Off", "滚动评论：关")) {
+                    if (tv) Pill(
+                        if (Store.danmaku) t(
+                            "Comments: On",
+                            "滚动评论：开"
+                        ) else t("Comments: Off", "滚动评论：关")
+                    ) {
                         Store.danmaku = !Store.danmaku
                     }
-                    else IconPill(if (fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen,
-                        if (fullscreen) t("Exit full screen", "退出全屏") else t("Rotate to full screen", "横屏全屏")) {
+                    else IconPill(
+                        if (fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen,
+                        if (fullscreen) t(
+                            "Exit full screen",
+                            "退出全屏"
+                        ) else t("Rotate to full screen", "横屏全屏")
+                    ) {
                         fullscreen = !fullscreen
                     }
                 }
                 if (tv) LinearProgressIndicator(
                     progress = { if (duration > 0) position / duration.toFloat() else 0f },
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
                 ) else {
                     var drag by remember { mutableStateOf<Float?>(null) }
                     Slider(
-                        value = drag ?: if (duration > 0) (position / duration.toFloat()).coerceIn(0f, 1f) else 0f,
+                        value = drag ?: if (duration > 0) (position / duration.toFloat()).coerceIn(
+                            0f,
+                            1f
+                        ) else 0f,
                         onValueChange = { drag = it; touched++ },
-                        onValueChangeFinished = { drag?.let { player.seekTo((it * duration).toLong()) }; drag = null },
+                        onValueChangeFinished = {
+                            drag?.let { player.seekTo((it * duration).toLong()) }; drag = null
+                        },
                         enabled = duration > 0,
                     )
                 }
-                Row(Modifier.align(Alignment.CenterHorizontally), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    IconPill(R.drawable.ic_previous, t("Previous episode", "上一集"),
-                        tint = if (page > 0) Color.White else Color.Gray) { go(page - 1) }
-                    IconPill(R.drawable.ic_replay_5, t("Back 5 seconds", "后退 5 秒")) { seekBy(-5_000); touched++ }
-                    IconPill(if (playing) R.drawable.ic_pause else R.drawable.ic_play,
-                        if (playing) t("Pause", "暂停") else t("Play", "播放"), Modifier.focusRequester(playFocus)) { toggle() }
-                    IconPill(R.drawable.ic_forward_5, t("Forward 5 seconds", "前进 5 秒")) { seekBy(5_000); touched++ }
-                    IconPill(R.drawable.ic_next, t("Next episode", "下一集"),
-                        tint = if (page < episodes.lastIndex) Color.White else Color.Gray) { go(page + 1) }
+                Row(
+                    Modifier.align(Alignment.CenterHorizontally),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    IconPill(
+                        R.drawable.ic_previous, t("Previous episode", "上一集"),
+                        tint = if (page > 0) Color.White else Color.Gray
+                    ) { go(page - 1) }
+                    IconPill(
+                        R.drawable.ic_replay_5,
+                        t("Back 5 seconds", "后退 5 秒")
+                    ) { seekBy(-5_000); touched++ }
+                    IconPill(
+                        if (playing) R.drawable.ic_pause else R.drawable.ic_play,
+                        if (playing) t("Pause", "暂停") else t("Play", "播放"),
+                        Modifier.focusRequester(playFocus)
+                    ) { toggle() }
+                    IconPill(R.drawable.ic_forward_5, t("Forward 5 seconds", "前进 5 秒")) {
+                        seekBy(
+                            5_000
+                        ); touched++
+                    }
+                    IconPill(
+                        R.drawable.ic_next, t("Next episode", "下一集"),
+                        tint = if (page < episodes.lastIndex) Color.White else Color.Gray
+                    ) { go(page + 1) }
                 }
             }
         }
@@ -419,33 +550,60 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
 
     sheet?.let { open ->
         Dialog(onDismissRequest = { sheet = null }) {
-            Surface(shape = MaterialTheme.shapes.large, color = Panel, modifier = Modifier.heightIn(max = 520.dp)) {
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = Panel,
+                modifier = Modifier.heightIn(max = 520.dp)
+            ) {
                 when (open) {
-                    Sheet.EPISODES -> LazyVerticalGrid(GridCells.Adaptive(64.dp), Modifier.padding(12.dp),
+                    Sheet.EPISODES -> LazyVerticalGrid(
+                        GridCells.Adaptive(64.dp),
+                        Modifier.padding(12.dp),
                         state = androidx.compose.foundation.lazy.grid.rememberLazyGridState(page),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         items(episodes.indices.toList()) { index ->
                             val focus = remember { FocusRequester() }
-                            Pill("${index + 1}", Modifier.focusRequester(focus), selected = index == page) {
+                            Pill(
+                                "${index + 1}",
+                                Modifier.focusRequester(focus),
+                                selected = index == page
+                            ) {
                                 sheet = null
                                 scope.launch { pager.scrollToPage(index) }
                             }
                             if (tv && index == page) LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
                         }
                     }
-                    Sheet.QUALITY -> Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(t("Video quality", "画质"), style = MaterialTheme.typography.titleLarge)
+
+                    Sheet.QUALITY -> Column(
+                        Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            t("Video quality", "画质"),
+                            style = MaterialTheme.typography.titleLarge
+                        )
                         Qualities.forEach { quality ->
                             val focus = remember { FocusRequester() }
-                            Pill(qualityLabel(quality), Modifier.fillMaxWidth().focusRequester(focus),
-                                selected = quality == Store.quality) {
+                            Pill(
+                                qualityLabel(quality),
+                                Modifier
+                                    .fillMaxWidth()
+                                    .focusRequester(focus),
+                                selected = quality == Store.quality
+                            ) {
                                 sheet = null
                                 useQuality(quality)
                             }
                             if (tv && quality == Store.quality) LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
                         }
                     }
-                    Sheet.SEND -> SendList(Watch(show, page, player.currentPosition)) { sheet = null }
+
+                    Sheet.SEND -> SendList(Watch(show, page, player.currentPosition)) {
+                        sheet = null
+                    }
                 }
             }
         }
@@ -459,19 +617,35 @@ private fun SendList(watch: Watch, onDone: () -> Unit) {
     var status by remember { mutableStateOf("") }
     var sent by remember { mutableStateOf(false) }
     // The TV has confirmed: show that briefly, then close.
-    LaunchedEffect(sent) { if (sent) { delay(1200); onDone() } }
+    LaunchedEffect(sent) {
+        if (sent) {
+            delay(1200); onDone()
+        }
+    }
     val finder = remember { TvFinder(context) { devices = it } }
     val snapshot = remember { watch }
     DisposableEffect(finder) { finder.start(); onDispose { finder.stop() } }
-    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
         Text(t("Send to TV", "投到电视"), style = MaterialTheme.typography.titleLarge)
-        if (devices.isEmpty()) Text(t("Open XiaoGuo on the TV.\nBoth devices need the same Wi-Fi.",
-            "请在电视上打开小果，\n并连接同一个 Wi-Fi。"))
+        if (devices.isEmpty()) Text(
+            t(
+                "Open XiaoGuo on the TV.\nBoth devices need the same Wi-Fi.",
+                "请在电视上打开小果，\n并连接同一个 Wi-Fi。"
+            )
+        )
         devices.forEach { tv ->
             Pill(tv.serviceName, Modifier.fillMaxWidth()) {
                 status = t("Sending…", "发送中…")
                 finder.send(tv, snapshot) { ok ->
-                    status = if (ok) t("Sent to the TV", "已发送到电视") else t("Could not reach the TV", "无法连接电视")
+                    status = if (ok) t("Sent to the TV", "已发送到电视") else t(
+                        "Could not reach the TV",
+                        "无法连接电视"
+                    )
                     sent = ok
                 }
             }

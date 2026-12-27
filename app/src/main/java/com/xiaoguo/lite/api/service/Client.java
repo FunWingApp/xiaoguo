@@ -22,15 +22,16 @@ import java.util.UUID;
 
 /**
  * 红果短剧 API 客户端。
- *
+ * <p>
  * 移植自 server/src/client.js。保留原有语义：设备身份池、_rticket 时间戳、
  * x-ss-stub MD5、列表类接口免签、剧集详情缓存、风控/登录态退避重试。
- *
+ * <p>
  * 搜索和分集使用 App 目录接口。官网播放页仅提供预览集，不能作为完整选集。
  */
 public final class Client {
 
-    private Client() {}
+    private Client() {
+    }
 
     // ==================== 配置装载 ====================
     //
@@ -52,7 +53,9 @@ public final class Client {
      * 基础 query 参数。{@code _} 开头的键是给用户看的注释（config.json 的
      * 文档风格），整体透传进上游 query 前必须剥掉。
      */
-    /** base_query 的缓存实例：device_id 就注入在它身上，必须保持同一实例。 */
+    /**
+     * base_query 的缓存实例：device_id 就注入在它身上，必须保持同一实例。
+     */
     private static Map<String, Object> BASE_QUERY_CACHE;
 
     @SuppressWarnings("unchecked")
@@ -88,11 +91,15 @@ public final class Client {
     private static final Map<String, Object> BASE_QUERY = baseQuery();
     private static final Device.Identity IDENTITY = Device.ensureDeviceId(BASE_QUERY);
 
-    /** 桌面托管模式标志：存在则禁止刷新登录态、禁止降级容错。 */
+    /**
+     * 桌面托管模式标志：存在则禁止刷新登录态、禁止降级容错。
+     */
     public static final boolean MANAGED =
             Log.env("HONGGUO_SESSION_API_KEY", null) != null;
 
-    /** Current landpage/cell endpoints require signed requests; explicit false is a debug override only. */
+    /**
+     * Current landpage/cell endpoints require signed requests; explicit false is a debug override only.
+     */
     public static final boolean SIGN_LIST = signedListsEnabled(Log.env("HG_SIGN_LIST", null));
 
     static boolean signedListsEnabled(String value) {
@@ -104,7 +111,9 @@ public final class Client {
     private static final String USER_AGENT = Log.env("HONGGUO_UA",
             sessionHeaders().getOrDefault("user-agent", "hongguo-web/1.0"));
 
-    /** 设备身份池（DEVICE_POOL_SIZE > 0 时启用；托管模式固定单设备）。 */
+    /**
+     * 设备身份池（DEVICE_POOL_SIZE > 0 时启用；托管模式固定单设备）。
+     */
     private static final Safeguards.DevicePool POOL = null;
 
     private static Safeguards.PoolDevice currentDevice() {
@@ -115,12 +124,15 @@ public final class Client {
         return POOL == null ? null : POOL.rotate();
     }
 
-    public static Device.Identity identity() { return IDENTITY; }
+    public static Device.Identity identity() {
+        return IDENTITY;
+    }
 
     // ==================== 榜单 / 体裁常量 ====================
 
     public static final Map<String, String> RANK_BOARDS = new LinkedHashMap<>();
     public static final Map<String, String> RANK_NAMES = new LinkedHashMap<>();
+
     static {
         RANK_BOARDS.put("recommend", "comic_series_hot_rank");
         RANK_BOARDS.put("hot", "comic_series_hot_play");
@@ -132,9 +144,12 @@ public final class Client {
 
     public static final String COMIC_RANK_CELL = "7470092475068071998";
 
-    /** genre -> [req_scene, genre] */
+    /**
+     * genre -> [req_scene, genre]
+     */
     public static final Map<String, String[]> GENRES = new LinkedHashMap<>();
     public static final Map<String, String> GENRE_NAMES = new LinkedHashMap<>();
+
     static {
         GENRES.put("short_play", new String[]{"default", "short_play"});
         GENRES.put("comic_series", new String[]{"comic_series", "comic_series"});
@@ -150,15 +165,16 @@ public final class Client {
     private static final Map<String, String> FILTER_GENDER = new LinkedHashMap<>();
     private static final Map<String, String> FILTER_DAYS = new LinkedHashMap<>();
     private static final Map<String, String> FILTER_STATUS = new LinkedHashMap<>();
+
     static {
         String[][] cate = {
-            {"脑洞", "cate_755"}, {"奇幻", "cate_6"}, {"剧情", "cate_316"}, {"玄幻", "cate_7"},
-            {"末世", "cate_68"}, {"豪门", "cate_936"}, {"科幻", "cate_1092"}, {"冒险", "cate_1182"},
-            {"重生", "cate_36"}, {"穿越", "cate_37"}, {"逆袭", "cate_739"}, {"异能", "cate_598"},
-            {"系统", "cate_19"}, {"反转", "cate_756"}, {"娱乐圈", "cate_43"}, {"总裁", "cate_29"},
-            {"架空", "cate_452"}, {"都市", "cate_1"}, {"古代", "cate_758"}, {"异界", "cate_599"},
-            {"校园", "cate_4"}, {"职场", "cate_127"}, {"年代", "cate_79"}, {"乡村", "cate_11"},
-            {"民国", "cate_390"},
+                {"脑洞", "cate_755"}, {"奇幻", "cate_6"}, {"剧情", "cate_316"}, {"玄幻", "cate_7"},
+                {"末世", "cate_68"}, {"豪门", "cate_936"}, {"科幻", "cate_1092"}, {"冒险", "cate_1182"},
+                {"重生", "cate_36"}, {"穿越", "cate_37"}, {"逆袭", "cate_739"}, {"异能", "cate_598"},
+                {"系统", "cate_19"}, {"反转", "cate_756"}, {"娱乐圈", "cate_43"}, {"总裁", "cate_29"},
+                {"架空", "cate_452"}, {"都市", "cate_1"}, {"古代", "cate_758"}, {"异界", "cate_599"},
+                {"校园", "cate_4"}, {"职场", "cate_127"}, {"年代", "cate_79"}, {"乡村", "cate_11"},
+                {"民国", "cate_390"},
         };
         for (String[] c : cate) FILTER_CATE.put(c[0], c[1]);
 
@@ -192,14 +208,16 @@ public final class Client {
 
     // ==================== 请求组装 ====================
 
-    /** 组装完整 URL（含 base_query、设备身份、_rticket）。 */
+    /**
+     * 组装完整 URL（含 base_query、设备身份、_rticket）。
+     */
     public static String buildUrl(String pathname, Map<String, Object> extra) {
         return buildUrl(pathname, extra, System.currentTimeMillis());
     }
 
     /**
      * 组装完整 URL，_rticket 由调用方指定。
-     *
+     * <p>
      * 签名分支 branch==1 时服务端不认，需要抖动 _rticket 后重签重发——
      * 此时 URL 必须用同一个 pathname/extra 重新组装，只有 _rticket 不同。
      */
@@ -214,12 +232,14 @@ public final class Client {
         for (Map.Entry<String, Object> e : q.entrySet()) {
             if (qs.length() > 0) qs.append('&');
             qs.append(e.getKey()).append('=')
-              .append(Http.urlencode(String.valueOf(e.getValue())));
+                    .append(Http.urlencode(String.valueOf(e.getValue())));
         }
         return "https://" + HOST + pathname + "?" + qs;
     }
 
-    /** 构造基础请求头与请求体。 */
+    /**
+     * 构造基础请求头与请求体。
+     */
     private static Object[] buildHeaders(Object body) {
         Map<String, String> headers = new LinkedHashMap<>(sessionHeaders());
         Safeguards.PoolDevice dev = currentDevice();
@@ -242,7 +262,9 @@ public final class Client {
         return new Object[]{headers, data};
     }
 
-    /** 单次 API 调用（不含重试）。 */
+    /**
+     * 单次 API 调用（不含重试）。
+     */
     private static Map<String, Object> apiOnce(String method, String pathname, Object body,
                                                Map<String, Object> extraQuery, boolean signed)
             throws Exception {
@@ -282,7 +304,9 @@ public final class Client {
         return parseApiResponse(res.text(), res.status);
     }
 
-    /** An empty HTTP 200 is a transport/protocol failure, not a successful empty catalogue. */
+    /**
+     * An empty HTTP 200 is a transport/protocol failure, not a successful empty catalogue.
+     */
     static Map<String, Object> parseApiResponse(String text, int status) {
         if (status < 200 || status >= 300)
             throw new Safeguards.UpstreamResponseError("上游 HTTP " + status);
@@ -304,7 +328,9 @@ public final class Client {
         return response;
     }
 
-    /** Bounded metadata retries; authentication/risk responses are returned without replay. */
+    /**
+     * Bounded metadata retries; authentication/risk responses are returned without replay.
+     */
     public static Map<String, Object> api(String method, String pathname, Object body,
                                           Map<String, Object> extraQuery, int maxRetries,
                                           boolean signed) throws Exception {
@@ -327,7 +353,7 @@ public final class Client {
 
     /**
      * 刷新设备身份与登录态。
-     *
+     * <p>
      * 本地纯代码签名模式下本方法为空操作：设备身份由
      * {@link Device#ensureDeviceId} 本机生成并持久化，token 来自
      * config.json 的 upstream.session_headers，不存在需要从外部
@@ -341,14 +367,19 @@ public final class Client {
 
     // ==================== 数据解析 ====================
 
-    /** Both the JSON string and the decoded array appear in catalogue responses. */
+    /**
+     * Both the JSON string and the decoded array appear in catalogue responses.
+     */
     public static List<String> parseCategories(Object schema) {
         List<String> out = new ArrayList<>();
         if (schema instanceof String) {
             String text = (String) schema;
             if (text.length() > 65536) return out;
-            try { schema = Json.parse(text); }
-            catch (Json.JsonException malformed) { return out; }
+            try {
+                schema = Json.parse(text);
+            } catch (Json.JsonException malformed) {
+                return out;
+            }
         }
         for (Object raw : Json.optArr(schema)) {
             Map<String, Object> row = Json.optObj(raw);
@@ -359,7 +390,9 @@ public final class Client {
         return out;
     }
 
-    /** 提取封面角标文本（爆剧/新剧/独播…）。 */
+    /**
+     * 提取封面角标文本（爆剧/新剧/独播…）。
+     */
     public static List<String> coverTags(Object d) {
         List<String> out = new ArrayList<>();
         Map<String, Object> m = Json.optObj(d);
@@ -392,7 +425,9 @@ public final class Client {
         return m == null ? 0 : Json.optLong(m.get(k), 0);
     }
 
-    /** 官方详情把热度文案放在 series_sub_title_list，例如「红果热度值8480万」。 */
+    /**
+     * 官方详情把热度文案放在 series_sub_title_list，例如「红果热度值8480万」。
+     */
     private static String heatText(Map<String, Object> vd) {
         for (Object item : Json.optArr(vd == null ? null : vd.get("series_sub_title_list"))) {
             if (!(item instanceof String)) continue;
@@ -402,13 +437,17 @@ public final class Client {
         return "";
     }
 
-    /** 剥 HTML 标签并截断。 */
+    /**
+     * 剥 HTML 标签并截断。
+     */
     private static String strip(String s, int max) {
         String t = s == null ? "" : s.replaceAll("<[^>]+>", "");
         return t.length() > max ? t.substring(0, max) : t;
     }
 
-    /** 从搜索 cell 解析短剧条目；非短剧（无集数）或无 id 返回 null。 */
+    /**
+     * 从搜索 cell 解析短剧条目；非短剧（无集数）或无 id 返回 null。
+     */
     public static Map<String, Object> parseSearchCell(Object cellObj) {
         Map<String, Object> cell = Json.optObj(cellObj);
         if (cell == null) return null;
@@ -470,7 +509,9 @@ public final class Client {
     public static final int EPISODE_BATCH_SIZE = 20;
     private static final int EPISODE_TTL_SECONDS = 6 * 60 * 60;
 
-    /** 剧集详情请求体（image_shrink 为抓包中的固定值）。 */
+    /**
+     * 剧集详情请求体（image_shrink 为抓包中的固定值）。
+     */
     private static final String IMAGE_SHRINK = "W3siaW1hZ2VfdHlwZSI6MywiaW1hZ2Vfd2lkdGgiOjkwMCwic2hyaW5rX3R5cGUiOjN9LHsiaW1hZ2VfdHlwZSI6NCwiaW1hZ2Vfd2lkdGgiOjU0LCJzaHJpbmtfdHlwZSI6NH1d";
 
     private static Map<String, Object> episodesBody(String seriesId) {
@@ -494,7 +535,7 @@ public final class Client {
 
     /**
      * 解析剧集详情。
-     *
+     * <p>
      * 注意 title 字段：上游 video_list[].title 里装的其实是「本剧简介」，
      * 每一集都重复同一段文字。这里与 series_intro 比对，命中则视为无效标题。
      */
@@ -502,7 +543,9 @@ public final class Client {
         return parseEpisodeDetail(sid, vd, false);
     }
 
-    /** Never infer the playback route from a preview or an unverified row in an ordinary series. */
+    /**
+     * Never infer the playback route from a preview or an unverified row in an ordinary series.
+     */
     static Map<String, Object> parseAlbumResponse(String sid, Map<String, Object> response) {
         Map<String, Object> verified = CreatorAlbum.videoData(sid, response);
         return parseEpisodeDetail(sid, verified, verified != null);
@@ -596,7 +639,8 @@ public final class Client {
             if (info == null) continue;
             int type = Json.optInt(info.get("data_type"), 0);
             String content = str(info, "content").trim();
-            if (type == 3 && !content.isEmpty() && !categories.contains(content)) categories.add(content);
+            if (type == 3 && !content.isEmpty() && !categories.contains(content))
+                categories.add(content);
         }
         meta.put("category", categories);
         meta.put("tags", coverTags(vd));
@@ -703,7 +747,8 @@ public final class Client {
         for (int page = 0; page < 12; page++) {
             // 注意：hasMore 初值为 false，不能在首轮就用它判断退出，
             // 否则第一页都抓不到（搜索恒返回 0 条）。首次无条件抓一轮。
-            if (Thread.currentThread().isInterrupted()) throw new java.io.InterruptedIOException("请求已取消");
+            if (Thread.currentThread().isInterrupted())
+                throw new java.io.InterruptedIOException("请求已取消");
             if (results.size() >= want || (batch && results.size() > skipN)) break;
             if (page > 0 && !hasMore) break;
             Map<String, Object> q = Json.obj();
@@ -730,9 +775,15 @@ public final class Client {
                 break;
             }
             List<Object> tabs = Json.optArr(j.get("search_tabs"));
-            if (tabs.isEmpty()) { hasMore = false; break; }
+            if (tabs.isEmpty()) {
+                hasMore = false;
+                break;
+            }
             Map<String, Object> tab = Json.optObj(tabs.get(0));
-            if (tab == null) { hasMore = false; break; }
+            if (tab == null) {
+                hasMore = false;
+                break;
+            }
             List<Object> data = Json.optArr(tab.get("data"));
             for (Object cell : data) {
                 Map<String, Object> item = parseSearchCell(cell);
@@ -795,7 +846,9 @@ public final class Client {
         return result;
     }
 
-    /** 只读取预约编号完全相同的卡片。可播作品编号可能不同，必须由预约卡自身明确给出。 */
+    /**
+     * 只读取预约编号完全相同的卡片。可播作品编号可能不同，必须由预约卡自身明确给出。
+     */
     public static Map<String, Object> parseUpcomingRelease(Map<String, Object> response, String seriesId) {
         if (response == null) return null;
         Set<String> linkedSeries = new LinkedHashSet<>();
@@ -871,7 +924,9 @@ public final class Client {
         return entry == null ? null : Json.optObj(entry.get("video_data"));
     }
 
-    /** Null-safe parsing shared with offline protocol fixtures. IDs stay decimal strings. */
+    /**
+     * Null-safe parsing shared with offline protocol fixtures. IDs stay decimal strings.
+     */
     public static Map<String, Object> parseEpisodeResponse(String sid, Map<String, Object> response) {
         Map<String, Object> video = episodeData(sid, response);
         return parseEpisodeDetail(sid, CreatorAlbum.isAlbum(video) ? null : video);
@@ -897,39 +952,49 @@ public final class Client {
         return "";
     }
 
-    /** Never resolve albums or refresh episode lists just to label visible cards. */
+    /**
+     * Never resolve albums or refresh episode lists just to label visible cards.
+     */
     public static Map<String, String> homeRatingLabels(List<String> ids) throws Exception {
-        if (ids.size() > EPISODE_BATCH_SIZE) throw new IllegalArgumentException("剧集数量超出单次查询上限");
+        if (ids.size() > EPISODE_BATCH_SIZE)
+            throw new IllegalArgumentException("剧集数量超出单次查询上限");
         Map<String, String> result = new LinkedHashMap<>();
         Set<String> missing = new LinkedHashSet<>();
         for (String id : ids) {
             if (id == null || !id.matches("[0-9]{1,30}")) continue;
             Map<String, Object> cached = Json.optObj(Safeguards.cacheGet(Safeguards.cacheKey("episodes", id)));
             Map<String, Object> meta = cached == null ? null : Json.optObj(cached.get("meta"));
-            if (meta != null && meta.containsKey("score_text")) result.put(id, str(meta, "score_text"));
+            if (meta != null && meta.containsKey("score_text"))
+                result.put(id, str(meta, "score_text"));
             else missing.add(id);
         }
         if (!missing.isEmpty()) {
             Map<String, Object> response = api("POST", DETAIL_PATH, episodesBody(String.join(",", missing)), null, 1, true);
             for (String id : missing) {
                 Map<String, Object> video = episodeData(id, response);
-                if (video != null && CreatorAlbum.matches(id, video)) result.put(id, reviewScore(video));
+                if (video != null && CreatorAlbum.matches(id, video))
+                    result.put(id, reviewScore(video));
             }
         }
         return result;
     }
 
-    /** Fetch one fresh batch for the follow list. Missing or unusable series keep their last good catalogue. */
+    /**
+     * Fetch one fresh batch for the follow list. Missing or unusable series keep their last good catalogue.
+     */
     public static Map<String, Map<String, Object>> refreshEpisodesBatch(List<String> ids) throws Exception {
         Map<String, Map<String, Object>> out = new LinkedHashMap<>();
         if (ids.isEmpty()) return out;
-        if (ids.size() > EPISODE_BATCH_SIZE) throw new IllegalArgumentException("剧集数量超出单次查询上限");
+        if (ids.size() > EPISODE_BATCH_SIZE)
+            throw new IllegalArgumentException("剧集数量超出单次查询上限");
         for (String sid : ids) {
-            if (sid == null || !sid.matches("[0-9]{1,30}")) throw new IllegalArgumentException("剧集编号无效");
+            if (sid == null || !sid.matches("[0-9]{1,30}"))
+                throw new IllegalArgumentException("剧集编号无效");
         }
         Map<String, Object> response = api("POST", DETAIL_PATH, episodesBody(String.join(",", ids)), null, 2, true);
         for (String sid : ids) {
-            if (Thread.currentThread().isInterrupted()) throw new java.io.InterruptedIOException("请求已取消");
+            if (Thread.currentThread().isInterrupted())
+                throw new java.io.InterruptedIOException("请求已取消");
             Map<String, Object> parsed = resolveEpisodes(sid, response);
             List<Object> episodes = Json.optArr(parsed.get("episodes"));
             if (episodes.isEmpty()) continue;
@@ -942,7 +1007,9 @@ public final class Client {
         return out;
     }
 
-    /** 批量取剧集元数据。 */
+    /**
+     * 批量取剧集元数据。
+     */
     public static Object[] getEpisodesBatch(List<String> seriesIds, int batchSizeArg) throws Exception {
         List<String> ids = new ArrayList<>();
         Set<String> seen = new LinkedHashSet<>();
@@ -992,7 +1059,9 @@ public final class Client {
         return new Object[]{out, failed};
     }
 
-    /** 取漫剧榜单。board: recommend / hot / new。 */
+    /**
+     * 取漫剧榜单。board: recommend / hot / new。
+     */
     public static List<Object> rank(String board, int limit) throws Exception {
         RankPage p = rankPage(board, limit, 0);
         return p.items;
@@ -1001,8 +1070,8 @@ public final class Client {
     /**
      * 榜单分页结果（供前端无限滚动）。
      *
-     * @param items 本页条目
-     * @param hasMore 上游是否还有后续页
+     * @param items      本页条目
+     * @param hasMore    上游是否还有后续页
      * @param nextOffset 下一页应使用的偏移量
      */
     public static final class RankPage {
@@ -1017,12 +1086,16 @@ public final class Client {
         }
     }
 
-    /** cell/change ignores offset; continue with filter_ids (hongguo-web 1b00f06, MIT). */
+    /**
+     * cell/change ignores offset; continue with filter_ids (hongguo-web 1b00f06, MIT).
+     */
     public static RankPage rankPage(String board, int limit, int offsetArg) throws Exception {
         return rankPage(board, limit, offsetArg, null);
     }
 
-    /** A new round starts with this channel's recent IDs as upstream hints only. */
+    /**
+     * A new round starts with this channel's recent IDs as upstream hints only.
+     */
     public static RankPage rankPage(String board, int limit, int offsetArg, List<String> historyIds) throws Exception {
         int size = Math.max(1, Math.min(limit <= 0 ? 30 : limit, 100));
         int start = Math.max(0, offsetArg);
@@ -1054,7 +1127,10 @@ public final class Client {
     }
 
     private static final Object RANK_LOCK = new Object();
-    interface RankFetch { Map<String, Object> read(List<String> filters) throws Exception; }
+
+    interface RankFetch {
+        Map<String, Object> read(List<String> filters) throws Exception;
+    }
 
     static final class RankRound {
         private static final int FILTER_LIMIT = 200;
@@ -1063,18 +1139,23 @@ public final class Client {
         final Set<String> seen = new LinkedHashSet<>();
         boolean hasMore = true;
 
-        RankRound() { this(null); }
+        RankRound() {
+            this(null);
+        }
 
         RankRound(List<String> historyIds) {
             history = requestFilterIds(null, historyIds, FILTER_LIMIT);
         }
 
         synchronized RankPage page(int start, int size, RankFetch fetch) throws Exception {
-            if (start < 0 || start > rows.size() || start > 600) throw new IOException("漫剧榜单分页已变化，请刷新");
+            if (start < 0 || start > rows.size() || start > 600)
+                throw new IOException("漫剧榜单分页已变化，请刷新");
             for (int attempt = 0; attempt < 4 && hasMore && rows.size() < start + size; attempt++) {
-                if (Thread.currentThread().isInterrupted()) throw new java.io.InterruptedIOException("请求已取消");
+                if (Thread.currentThread().isInterrupted())
+                    throw new java.io.InterruptedIOException("请求已取消");
                 Map<String, Object> cell = fetch.read(requestFilterIds(new ArrayList<>(seen), history, FILTER_LIMIT));
-                if (Thread.currentThread().isInterrupted()) throw new java.io.InterruptedIOException("请求已取消");
+                if (Thread.currentThread().isInterrupted())
+                    throw new java.io.InterruptedIOException("请求已取消");
                 DiscoveryAccumulator batch = new DiscoveryAccumulator(0, 120, null, false);
                 batch.consume(rankData(cell));
                 int added = 0;
@@ -1082,7 +1163,8 @@ public final class Client {
                     Map<String, Object> row = Json.optObj(value);
                     if (!seen.add(Json.optStr(row.get("series_id"), ""))) continue;
                     row.put("rank", rows.size() + 1);
-                    rows.add(row); added++;
+                    rows.add(row);
+                    added++;
                 }
                 hasMore = added > 0 && rows.size() < 600 && cell != null && Json.optBool(cell.get("has_more"), false);
             }
@@ -1091,7 +1173,9 @@ public final class Client {
         }
     }
 
-    /** Retain every raw ranking cell position even if its video payload is missing. */
+    /**
+     * Retain every raw ranking cell position even if its video payload is missing.
+     */
     static Map<String, Object> rankData(Map<String, Object> cellView) {
         Map<String, Object> normalized = Json.obj();
         List<Object> rows = new ArrayList<>();
@@ -1120,7 +1204,9 @@ public final class Client {
         return latestPage(genre, onlyToday, maxItems, refresh, null, 0).items;
     }
 
-    /** 分页结果（通用）。 */
+    /**
+     * 分页结果（通用）。
+     */
     public static final class Page {
         public final List<Object> items;
         public final boolean hasMore;
@@ -1140,10 +1226,10 @@ public final class Client {
 
         /**
          * 从「已抓到的累积结果」里切出 [skip, skip+limit) 这一页。
-         *
+         * <p>
          * 上游不支持直接跳到第 N 条，续页只能从头多抓再丢掉前面的，
          * 所以切片集中放在这里，便于自检直接验证（search 需真实签名服务）。
-         *
+         * <p>
          * has_more 的判据是"这一页确实凑满了 limit 条、且上游还有后续"。
          * 攒不满即已到末尾，必须报 false —— 否则前端会一直显示「加载更多」，
          * 点了却永远拿不到内容。
@@ -1196,7 +1282,9 @@ public final class Client {
         return result;
     }
 
-    /** landpage 接口请求体。 */
+    /**
+     * landpage 接口请求体。
+     */
     private static Map<String, Object> landpageBody(List<String> shown, String scene, int offset,
                                                     int limit, List<Object> onlineTime, String g) {
         Map<String, Object> select = Json.obj();
@@ -1221,7 +1309,9 @@ public final class Client {
         return body;
     }
 
-    /** 取某体裁的实时筛选面板。 */
+    /**
+     * 取某体裁的实时筛选面板。
+     */
     public static List<Object> filters(String genre) throws Exception {
         String[] gv = GENRES.get(genre);
         if (gv == null) gv = GENRES.get("short_play");
@@ -1273,7 +1363,9 @@ public final class Client {
         return out;
     }
 
-    /** 单值或数组 -> id 数组；名称按 mapping 映射，已是 id/未知则原样透传。 */
+    /**
+     * 单值或数组 -> id 数组；名称按 mapping 映射，已是 id/未知则原样透传。
+     */
     private static List<Object> toIds(String csv, Map<String, String> mapping) {
         List<Object> out = new ArrayList<>();
         if (csv == null || csv.isEmpty()) return out;
@@ -1284,7 +1376,9 @@ public final class Client {
         return out;
     }
 
-    /** 按筛选条件浏览。 */
+    /**
+     * 按筛选条件浏览。
+     */
     public static List<Object> browse(String genre, Map<String, String> opts) throws Exception {
         return browsePage(genre, opts, null, 0).items;
     }
@@ -1299,7 +1393,9 @@ public final class Client {
         return browsePage(genre, opts, seenIds, skip, null);
     }
 
-    /** Current-round IDs are excluded locally. Older IDs remain available for the caller's fallback. */
+    /**
+     * Current-round IDs are excluded locally. Older IDs remain available for the caller's fallback.
+     */
     public static Page browsePage(String genre, Map<String, String> opts,
                                   List<String> seenIds, int skip, List<String> historyIds) throws Exception {
         Map<String, String> options = opts == null ? java.util.Collections.emptyMap() : opts;
@@ -1307,7 +1403,9 @@ public final class Client {
         return discoveryPage(genre, options, seenIds, Math.max(0, skip), limit, false, false, historyIds);
     }
 
-    /** The calendar exposes a retry when a response cannot establish a valid next page or end. */
+    /**
+     * The calendar exposes a retry when a response cannot establish a valid next page or end.
+     */
     public static Page calendarPage(String genre, boolean recent14, int maxItems, List<String> seenIds, int skip)
             throws Exception {
         boolean onlyToday = !recent14 && "short_play".equals(genre);
@@ -1319,7 +1417,9 @@ public final class Client {
         return discoveryPage(genre, options, seenIds, Math.max(0, skip), limit, onlyToday, true, null);
     }
 
-    /** A single bounded native-page request. Offset counts consumed upstream records, not visible cards. */
+    /**
+     * A single bounded native-page request. Offset counts consumed upstream records, not visible cards.
+     */
     private static Page discoveryPage(String genre, Map<String, String> opts, List<String> seenIds,
                                       int skip, int limit, boolean onlyToday, boolean calendar,
                                       List<String> historyIds) throws Exception {
@@ -1337,7 +1437,8 @@ public final class Client {
         select.put("online_time", toIds(opts.get("days"), FILTER_DAYS));
         DiscoveryAccumulator page = new DiscoveryAccumulator(skip, limit, seenIds, onlyToday, calendar);
         for (int requests = 0; requests < 4; requests++) {
-            if (Thread.currentThread().isInterrupted()) throw new java.io.InterruptedIOException("请求已取消");
+            if (Thread.currentThread().isInterrupted())
+                throw new java.io.InterruptedIOException("请求已取消");
             Map<String, Object> body = Json.obj();
             body.put("filter_ids", String.join(",", page.filters(historyIds)));
             body.put("req_scene", gv[0]);
@@ -1356,7 +1457,9 @@ public final class Client {
         return page.result();
     }
 
-    /** Both inputs are oldest first. Current-round IDs take precedence over earlier rounds. */
+    /**
+     * Both inputs are oldest first. Current-round IDs take precedence over earlier rounds.
+     */
     private static List<String> requestFilterIds(List<String> current, List<String> history, int limit) {
         LinkedHashSet<String> tail = new LinkedHashSet<>();
         for (List<String> ids : Arrays.asList(current, history)) {
@@ -1371,7 +1474,9 @@ public final class Client {
         return filters;
     }
 
-    /** Pure cursor/page state used by offline protocol regression tests. */
+    /**
+     * Pure cursor/page state used by offline protocol regression tests.
+     */
     static final class DiscoveryAccumulator {
         private static final int FILTER_LIMIT = 180;
         final List<Object> items = new ArrayList<>();
@@ -1439,7 +1544,8 @@ public final class Client {
                 if (categories.isEmpty()) {
                     for (String subtitle : subtitles) {
                         if (subtitle.isEmpty() || subtitle.equals("今日上新") || subtitle.contains("播放")
-                                || subtitle.matches("^\\d+(\\.\\d+)?万.*") || subtitle.matches("^\\d+集$")) continue;
+                                || subtitle.matches("^\\d+(\\.\\d+)?万.*") || subtitle.matches("^\\d+集$"))
+                            continue;
                         if (!categories.contains(subtitle)) categories.add(subtitle);
                     }
                 }
@@ -1505,7 +1611,9 @@ public final class Client {
 
     // ==================== 工具 ====================
 
-    /** 文件名安全化（保留 60 字上限）。 */
+    /**
+     * 文件名安全化（保留 60 字上限）。
+     */
     public static String sanitize(String name) {
         String t = name == null ? "" : name.replaceAll("[\\\\/:*?\"<>|]", "_").trim();
         return t.length() > 60 ? t.substring(0, 60) : t;

@@ -8,26 +8,29 @@ import java.util.Map;
 
 /**
  * 轻量 JSON 解析 / 序列化。
- *
+ * <p>
  * 为什么不用第三方库：整个项目要求「下载即用」，不引入 Maven/Gradle 依赖，
  * 因此这里用 JDK 自带能力实现一份与 JavaScript JSON 语义对齐的最小实现。
- *
+ * <p>
  * 关键对齐点（迁移自 Node.js 时踩过的坑）：
- *  1. JS 里 obj.key / obj['key'] / obj?.key 三种写法在解析层需统一为「键不存在返回 undefined」，
- *     Java 侧对应返回 null，因此提供 optObj / optStr / optInt 等安全取值方法。
- *  2. JS 的 JSON.parse 对非法输入抛异常；本类parse 同样抛 JsonException。
- *  3. JS 的 JSON.stringify 对 undefined 返回 undefined（字段被省略），
- *     Java 侧用 skipNulls 控制；null 会输出为字面量 null。
- *  4. 数字不做字符串转换：整型保持 Long，小数保持 Double，避免 JS 里 1.0 与 1 的差异。
+ * 1. JS 里 obj.key / obj['key'] / obj?.key 三种写法在解析层需统一为「键不存在返回 undefined」，
+ * Java 侧对应返回 null，因此提供 optObj / optStr / optInt 等安全取值方法。
+ * 2. JS 的 JSON.parse 对非法输入抛异常；本类parse 同样抛 JsonException。
+ * 3. JS 的 JSON.stringify 对 undefined 返回 undefined（字段被省略），
+ * Java 侧用 skipNulls 控制；null 会输出为字面量 null。
+ * 4. 数字不做字符串转换：整型保持 Long，小数保持 Double，避免 JS 里 1.0 与 1 的差异。
  */
 public final class Json {
 
-    private Json() {}
+    private Json() {
+    }
 
     // ==================== 异常 ====================
 
     public static class JsonException extends RuntimeException {
-        public JsonException(String msg) { super(msg); }
+        public JsonException(String msg) {
+            super(msg);
+        }
     }
 
     // ==================== 解析 ====================
@@ -67,9 +70,13 @@ public final class Json {
         private final String s;
         private int pos;
 
-        Parser(String s) { this.s = s; }
+        Parser(String s) {
+            this.s = s;
+        }
 
-        boolean eof() { return pos >= s.length(); }
+        boolean eof() {
+            return pos >= s.length();
+        }
 
         void skipWs() {
             while (pos < s.length()) {
@@ -84,9 +91,12 @@ public final class Json {
             if (eof()) throw new JsonException("JSON 意外结束");
             char c = s.charAt(pos);
             switch (c) {
-                case '{': return parseObj();
-                case '[': return parseArr();
-                case '"': return parseString();
+                case '{':
+                    return parseObj();
+                case '[':
+                    return parseArr();
+                case '"':
+                    return parseString();
                 case 't':
                     expect("true");
                     return Boolean.TRUE;
@@ -112,8 +122,11 @@ public final class Json {
             Map<String, Object> m = new LinkedHashMap<>();
             pos++; // {
             skipWs();
-            if (!eof() && s.charAt(pos) == '}') { pos++; return m; }
-            for (;;) {
+            if (!eof() && s.charAt(pos) == '}') {
+                pos++;
+                return m;
+            }
+            for (; ; ) {
                 skipWs();
                 if (eof() || s.charAt(pos) != '"') {
                     throw new JsonException("位置 " + pos + " 处期望对象键字符串");
@@ -128,8 +141,14 @@ public final class Json {
                 skipWs();
                 if (eof()) throw new JsonException("对象未闭合");
                 char c = s.charAt(pos);
-                if (c == ',') { pos++; continue; }
-                if (c == '}') { pos++; return m; }
+                if (c == ',') {
+                    pos++;
+                    continue;
+                }
+                if (c == '}') {
+                    pos++;
+                    return m;
+                }
                 throw new JsonException("位置 " + pos + " 处期望 ',' 或 '}'");
             }
         }
@@ -138,14 +157,23 @@ public final class Json {
             List<Object> list = new ArrayList<>();
             pos++; // [
             skipWs();
-            if (!eof() && s.charAt(pos) == ']') { pos++; return list; }
-            for (;;) {
+            if (!eof() && s.charAt(pos) == ']') {
+                pos++;
+                return list;
+            }
+            for (; ; ) {
                 list.add(parseValue());
                 skipWs();
                 if (eof()) throw new JsonException("数组未闭合");
                 char c = s.charAt(pos);
-                if (c == ',') { pos++; continue; }
-                if (c == ']') { pos++; return list; }
+                if (c == ',') {
+                    pos++;
+                    continue;
+                }
+                if (c == ']') {
+                    pos++;
+                    return list;
+                }
                 throw new JsonException("位置 " + pos + " 处期望 ',' 或 ']'");
             }
         }
@@ -157,18 +185,37 @@ public final class Json {
                 if (eof()) throw new JsonException("字符串未闭合");
                 char c = s.charAt(pos++);
                 if (c == '"') return sb.toString();
-                if (c != '\\') { sb.append(c); continue; }
+                if (c != '\\') {
+                    sb.append(c);
+                    continue;
+                }
                 if (eof()) throw new JsonException("转义未完成");
                 char e = s.charAt(pos++);
                 switch (e) {
-                    case '"':  sb.append('"');  break;
-                    case '\\': sb.append('\\'); break;
-                    case '/':  sb.append('/');  break;
-                    case 'b':  sb.append('\b'); break;
-                    case 'f':  sb.append('\f'); break;
-                    case 'n':  sb.append('\n'); break;
-                    case 'r':  sb.append('\r'); break;
-                    case 't':  sb.append('\t'); break;
+                    case '"':
+                        sb.append('"');
+                        break;
+                    case '\\':
+                        sb.append('\\');
+                        break;
+                    case '/':
+                        sb.append('/');
+                        break;
+                    case 'b':
+                        sb.append('\b');
+                        break;
+                    case 'f':
+                        sb.append('\f');
+                        break;
+                    case 'n':
+                        sb.append('\n');
+                        break;
+                    case 'r':
+                        sb.append('\r');
+                        break;
+                    case 't':
+                        sb.append('\t');
+                        break;
                     case 'u':
                         if (pos + 4 > s.length()) throw new JsonException("\\u 转义不完整");
                         sb.append((char) Integer.parseInt(s.substring(pos, pos + 4), 16));
@@ -186,7 +233,10 @@ public final class Json {
             boolean isFloat = false;
             while (!eof()) {
                 char c = s.charAt(pos);
-                if (c >= '0' && c <= '9') { pos++; continue; }
+                if (c >= '0' && c <= '9') {
+                    pos++;
+                    continue;
+                }
                 if (c == '.' || c == 'e' || c == 'E' || c == '-' || c == '+') {
                     if (c == '.' || c == 'e' || c == 'E') isFloat = true;
                     pos++;
@@ -231,7 +281,9 @@ public final class Json {
         return sb.toString();
     }
 
-    /** 美化输出（仅用于日志与落盘）。 */
+    /**
+     * 美化输出（仅用于日志与落盘）。
+     */
     public static String stringifyPretty(Object v) {
         StringBuilder sb = new StringBuilder();
         writePretty(sb, v, 0);
@@ -239,10 +291,22 @@ public final class Json {
     }
 
     private static void write(StringBuilder sb, Object v, boolean skipNulls) {
-        if (v == null) { sb.append("null"); return; }
-        if (v instanceof String) { quote(sb, (String) v); return; }
-        if (v instanceof Boolean) { sb.append(v.toString()); return; }
-        if (v instanceof Number) { sb.append(numToJson((Number) v)); return; }
+        if (v == null) {
+            sb.append("null");
+            return;
+        }
+        if (v instanceof String) {
+            quote(sb, (String) v);
+            return;
+        }
+        if (v instanceof Boolean) {
+            sb.append(v.toString());
+            return;
+        }
+        if (v instanceof Number) {
+            sb.append(numToJson((Number) v));
+            return;
+        }
         if (v instanceof Map) {
             @SuppressWarnings("unchecked")
             Map<String, Object> m = (Map<String, Object>) v;
@@ -292,7 +356,10 @@ public final class Json {
         if (v instanceof Map) {
             @SuppressWarnings("unchecked")
             Map<String, Object> m = (Map<String, Object>) v;
-            if (m.isEmpty()) { sb.append("{}"); return; }
+            if (m.isEmpty()) {
+                sb.append("{}");
+                return;
+            }
             sb.append("{\n");
             int i = 0;
             for (Map.Entry<String, Object> e : m.entrySet()) {
@@ -307,7 +374,10 @@ public final class Json {
         }
         if (v instanceof Collection) {
             Collection<?> c = (Collection<?>) v;
-            if (c.isEmpty()) { sb.append("[]"); return; }
+            if (c.isEmpty()) {
+                sb.append("[]");
+                return;
+            }
             sb.append("[\n");
             int i = 0;
             for (Object o : c) {
@@ -343,13 +413,27 @@ public final class Json {
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);
             switch (c) {
-                case '"':  sb.append("\\\""); break;
-                case '\\': sb.append("\\\\"); break;
-                case '\b': sb.append("\\b");  break;
-                case '\f': sb.append("\\f");  break;
-                case '\n': sb.append("\\n");  break;
-                case '\r': sb.append("\\r");  break;
-                case '\t': sb.append("\\t");  break;
+                case '"':
+                    sb.append("\\\"");
+                    break;
+                case '\\':
+                    sb.append("\\\\");
+                    break;
+                case '\b':
+                    sb.append("\\b");
+                    break;
+                case '\f':
+                    sb.append("\\f");
+                    break;
+                case '\n':
+                    sb.append("\\n");
+                    break;
+                case '\r':
+                    sb.append("\\r");
+                    break;
+                case '\t':
+                    sb.append("\\t");
+                    break;
                 default:
                     if (c < 0x20) {
                         sb.append(String.format("\\u%04x", (int) c));
@@ -373,19 +457,25 @@ public final class Json {
         return v.getClass().getSimpleName();
     }
 
-    /** 取对象字段；不存在或非对象返回 null。 */
+    /**
+     * 取对象字段；不存在或非对象返回 null。
+     */
     @SuppressWarnings("unchecked")
     public static Map<String, Object> optObj(Object v) {
         return (v instanceof Map) ? (Map<String, Object>) v : null;
     }
 
-    /** 取数组字段；不存在或非数组返回空列表。 */
+    /**
+     * 取数组字段；不存在或非数组返回空列表。
+     */
     @SuppressWarnings("unchecked")
     public static List<Object> optArr(Object v) {
         return (v instanceof List) ? (List<Object>) v : new ArrayList<>();
     }
 
-    /** 取字符串字段；非字符串返回 def。 */
+    /**
+     * 取字符串字段；非字符串返回 def。
+     */
     public static String optStr(Object v, String def) {
         if (v == null) return def;
         if (v instanceof String) return (String) v;
@@ -401,10 +491,16 @@ public final class Json {
         return def;
     }
 
-    /** 取字符串字段；缺失返回 ""。 */
-    public static String optStr(Object v) { return optStr(v, ""); }
+    /**
+     * 取字符串字段；缺失返回 ""。
+     */
+    public static String optStr(Object v) {
+        return optStr(v, "");
+    }
 
-    /** 取整数字段；非数字返回 def。 */
+    /**
+     * 取整数字段；非数字返回 def。
+     */
     public static long optLong(Object v, long def) {
         if (v instanceof Number) return ((Number) v).longValue();
         if (v instanceof String) {
@@ -417,10 +513,16 @@ public final class Json {
         return def;
     }
 
-    /** 取 int 字段。 */
-    public static int optInt(Object v, int def) { return (int) optLong(v, def); }
+    /**
+     * 取 int 字段。
+     */
+    public static int optInt(Object v, int def) {
+        return (int) optLong(v, def);
+    }
 
-    /** 取double 字段；整型值也会正确转换。 */
+    /**
+     * 取double 字段；整型值也会正确转换。
+     */
     public static double optDouble(Object v, double def) {
         if (v instanceof Number) return ((Number) v).doubleValue();
         if (v instanceof String) {
@@ -433,7 +535,9 @@ public final class Json {
         return def;
     }
 
-    /** 取布尔字段；非布尔返回 def。 */
+    /**
+     * 取布尔字段；非布尔返回 def。
+     */
     public static boolean optBool(Object v, boolean def) {
         if (v instanceof Boolean) return (Boolean) v;
         if (v instanceof Number) return ((Number) v).doubleValue() != 0;
@@ -445,9 +549,17 @@ public final class Json {
         return def;
     }
 
-    /** 就地新建一个可写对象。 */
-    public static Map<String, Object> obj() { return new LinkedHashMap<>(); }
+    /**
+     * 就地新建一个可写对象。
+     */
+    public static Map<String, Object> obj() {
+        return new LinkedHashMap<>();
+    }
 
-    /** 就地新建一个可写数组。 */
-    public static List<Object> arr() { return new ArrayList<>(); }
+    /**
+     * 就地新建一个可写数组。
+     */
+    public static List<Object> arr() {
+        return new ArrayList<>();
+    }
 }

@@ -9,9 +9,12 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Map;
 
-/** 固定输入与 GPL 上游（LiuWQ0809/hongguo-android e73ed41）的播放器签名逐字节对照。 */
+/**
+ * 固定输入与 GPL 上游（LiuWQ0809/hongguo-android e73ed41）的播放器签名逐字节对照。
+ */
 public class PlayerSignTest {
-    @Test public void matchesReferenceSignature() {
+    @Test
+    public void matchesReferenceSignature() {
         String query = "aid=8662&device_id=123456789";
         byte[] body = "{\"video_id\":\"123\"}".getBytes(StandardCharsets.UTF_8);
         byte[] nonce = new byte[]{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
@@ -27,7 +30,8 @@ public class PlayerSignTest {
 
     }
 
-    @Test public void legacySignaturePlaintextsFollowFinalQueryRatherThanHardcodedHardware() throws Exception {
+    @Test
+    public void legacySignaturePlaintextsFollowFinalQueryRatherThanHardcodedHardware() throws Exception {
         String query = "device_type=FixturePhone&device_brand=FixtureBrand&os_version=13&os_api=33"
                 + "&channel=fixture_channel&version_name=8.1.2.3";
         byte[] message = PlayerSign.argusMessage(query, new byte[0], 1700000000L, "123", new byte[11]);
@@ -45,7 +49,8 @@ public class PlayerSignTest {
         assertTrue(!device.contains("Xiaomi"));
     }
 
-    @Test public void headersCarryTimestampAndStub() {
+    @Test
+    public void headersCarryTimestampAndStub() {
         byte[] body = "{}".getBytes(StandardCharsets.UTF_8);
         Map<String, String> h = PlayerSign.headers("a=1", body, 1700000000123L, "42");
         assertEquals("1700000000", h.get("x-khronos"));
@@ -55,7 +60,8 @@ public class PlayerSignTest {
         assertTrue(h.containsKey("x-argus") && h.containsKey("x-ladon"));
     }
 
-    @Test(expected = IllegalArgumentException.class) public void rejectsNonNumericDevice() {
+    @Test(expected = IllegalArgumentException.class)
+    public void rejectsNonNumericDevice() {
         PlayerSign.headers("a=1", new byte[0], 1700000000123L, "abc");
     }
 }

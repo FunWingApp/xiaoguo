@@ -4,24 +4,27 @@ import com.xiaoguo.lite.api.util.Log;
 
 /**
  * SM3（GB/T 32905）杂凑算法，纯 Java 实现。
- *
+ * <p>
  * 移植自 jackotom/hongguo-drama 的 src/native/sm3.js（GPL-3.0）。
  * 原注释：Electron 自带 crypto 可能不含 SM3；同理标准 JDK 也没有
  * SM3 Provider（BouncyCastle 才有），故直接实现，避免引入第三方依赖。
- *
+ * <p>
  * 仅实现签名链路用到的单次杂凑（无 HMAC、无流式更新），
  * 对应 JS 侧 {@code sm3(buffer) -> 32 字节}。
  */
 public final class Sm3 {
 
-    private Sm3() {}
+    private Sm3() {
+    }
 
     private static int rotl(int x, int n) {
         int k = n & 31;
         return (x << k) | (x >>> ((32 - k) & 31));
     }
 
-    /** T_j 常量：前 16 轮 0x79cc4519，之后 0x7a879d8a。 */
+    /**
+     * T_j 常量：前 16 轮 0x79cc4519，之后 0x7a879d8a。
+     */
     private static int tj(int j) {
         return j < 16 ? 0x79cc4519 : 0x7a879d8a;
     }
@@ -34,12 +37,16 @@ public final class Sm3 {
         return j < 16 ? (e ^ f ^ g) : ((e & f) | (~e & g));
     }
 
-    /** P0 = x ^ rotl(x,15) ^ rotl(x,23)。 */
+    /**
+     * P0 = x ^ rotl(x,15) ^ rotl(x,23)。
+     */
     private static int p0(int x) {
         return x ^ rotl(x, 15) ^ rotl(x, 23);
     }
 
-    /** P1 = x ^ rotl(x,9) ^ rotl(x,17)。 */
+    /**
+     * P1 = x ^ rotl(x,9) ^ rotl(x,17)。
+     */
     private static int p1(int x) {
         return x ^ rotl(x, 9) ^ rotl(x, 17);
     }
@@ -92,8 +99,14 @@ public final class Sm3 {
                 f = e;
                 e = p1(t2);
             }
-            state[0] ^= a; state[1] ^= b; state[2] ^= c; state[3] ^= d;
-            state[4] ^= e; state[5] ^= f; state[6] ^= g; state[7] ^= h;
+            state[0] ^= a;
+            state[1] ^= b;
+            state[2] ^= c;
+            state[3] ^= d;
+            state[4] ^= e;
+            state[5] ^= f;
+            state[6] ^= g;
+            state[7] ^= h;
         }
 
         byte[] out = new byte[32];
@@ -121,11 +134,15 @@ public final class Sm3 {
 
     // ==================== 自检 ====================
 
-    /** SM3("abc") 的标准摘要值（GB/T 32905 附录 A）。 */
+    /**
+     * SM3("abc") 的标准摘要值（GB/T 32905 附录 A）。
+     */
     private static final String ABC_DIGEST =
             "66c7f0f462eeedd9d1f2d46bdc10e4e24167c4875cf2f7a2297da02b8f4ba8e0";
 
-    /** 自检：对 "abc" 与空串各算一次，比对标准值。 */
+    /**
+     * 自检：对 "abc" 与空串各算一次，比对标准值。
+     */
     public static boolean selfTest() {
         byte[] got = hash("abc".getBytes(java.nio.charset.StandardCharsets.UTF_8));
         StringBuilder sb = new StringBuilder(64);

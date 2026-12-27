@@ -46,24 +46,32 @@ import javax.crypto.Cipher;
 import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
-/** 2026-10-27 播放取链恢复：匿名设备注册 + 无签名播放请求 + 内联片源模型。 */
+/**
+ * 2026-10-27 播放取链恢复：匿名设备注册 + 无签名播放请求 + 内联片源模型。
+ */
 public class PlaybackSourceTest {
 
-    /** 19 位、超出 double 精度的设备号（合成值，非真实身份）。 */
+    /**
+     * 19 位、超出 double 精度的设备号（合成值，非真实身份）。
+     */
     private static final String DEVICE_ID = "7432109876543210987";
     private static final String INSTALL_ID = "7432109876543210123";
 
-    /** Spade 自检真值之一，解出合法 content key。 */
+    /**
+     * Spade 自检真值之一，解出合法 content key。
+     */
     private static final String VALID_SPADE = Base64.getEncoder().encodeToString(Crypto.unhex(
             "93bc1df253ba1bf7618b19c448b806f64d810afc45b715fe5eb925f26cbf12f541ba098282"));
 
-    @BeforeClass public static void initialize() {
+    @BeforeClass
+    public static void initialize() {
         Config.initialize("{\"upstream\":{\"api_host\":\"example.invalid\"}}",
                 new File(System.getProperty("java.io.tmpdir"), "hongguo-playback-test").getAbsolutePath(),
                 "1234567890123456");
     }
 
-    @Before public void reset() {
+    @Before
+    public void reset() {
         PlaybackDevice.resetForTest(null);
         AppSource.setPlaybackPostForTest(null);
         // 默认让 video_tab 不可用，覆盖旧接口回退路径；需要新接口的用例自行注入。
@@ -72,7 +80,8 @@ public class PlaybackSourceTest {
         AppSource.setSinglePlaybackForTest((vid, quality, identity, deadline) -> null);
     }
 
-    @After public void restore() {
+    @After
+    public void restore() {
         AppSource.setHardwareHevcSizeSupportForTest(null);
         AppSource.setPlaybackFallbackForTest(null);
         PlaybackDevice.resetForTest(null);
@@ -83,7 +92,8 @@ public class PlaybackSourceTest {
 
     // ==================== ttEncrypt 注册请求体 ====================
 
-    @Test public void registrationBodyDecryptsToGzipPayloadWithDigest() throws Exception {
+    @Test
+    public void registrationBodyDecryptsToGzipPayloadWithDigest() throws Exception {
         byte[] random = new byte[32];
         for (int i = 0; i < random.length; i++) random[i] = (byte) i;
         long now = 1_793_000_000_000L;
@@ -112,7 +122,8 @@ public class PlaybackSourceTest {
                 header.containsKey("cookie") || header.containsKey("user_id") || header.containsKey("sessionid"));
     }
 
-    @Test public void registrationKeyMatchesDoubleSha512OverSalt() throws Exception {
+    @Test
+    public void registrationKeyMatchesDoubleSha512OverSalt() throws Exception {
         byte[] random = new byte[32];
         Arrays.fill(random, (byte) 7);
         MessageDigest sha = MessageDigest.getInstance("SHA-512");
@@ -123,7 +134,8 @@ public class PlaybackSourceTest {
         assertArrayEquals(Arrays.copyOf(sha.digest(), 32), PlaybackDevice.deriveKeyIv(random));
     }
 
-    @Test public void registrationHeadersCarryStubAndNoSignature() throws Exception {
+    @Test
+    public void registrationHeadersCarryStubAndNoSignature() throws Exception {
         byte[] body = "abc".getBytes(StandardCharsets.UTF_8);
         Map<String, String> h = PlaybackDevice.headers(body, 123L);
         assertEquals(Crypto.md5HexUpper(body), h.get("x-ss-stub"));
@@ -134,7 +146,8 @@ public class PlaybackSourceTest {
 
     // ==================== 注册响应解析 ====================
 
-    @Test public void responseIdsKeepNineteenDigitsExactly() throws Exception {
+    @Test
+    public void responseIdsKeepNineteenDigitsExactly() throws Exception {
         Map<String, Object> j = Json.parseObject("{\"device_id\":" + DEVICE_ID
                 + ",\"install_id\":" + INSTALL_ID + ",\"code\":0}");
         PlaybackDevice.Identity id = PlaybackDevice.parse(j, "c", "");
@@ -144,14 +157,16 @@ public class PlaybackSourceTest {
         assertFalse(id.toString().contains(DEVICE_ID));
     }
 
-    @Test public void responseIdsPreferStringFields() {
+    @Test
+    public void responseIdsPreferStringFields() {
         Map<String, Object> j = Json.obj();
         j.put("device_id", 1.0e18);           // 已丢精度的浮点，单独出现时必须拒绝
         j.put("device_id_str", DEVICE_ID);
         assertEquals(DEVICE_ID, PlaybackDevice.responseId(j, "device_id"));
     }
 
-    @Test public void responseIdsRejectZeroFloatsAndJunk() {
+    @Test
+    public void responseIdsRejectZeroFloatsAndJunk() {
         Object[] bad = {0L, "0", "000", 1.0e18, -5L, "-5", "12a", "", " ", "1".repeat(31), true};
         for (Object v : bad) {
             Map<String, Object> j = Json.obj();
@@ -171,7 +186,8 @@ public class PlaybackSourceTest {
 
     // ==================== 进程内共享与失败冷却 ====================
 
-    @Test public void everyCallRegistersItsOwnIdentity() throws Exception {
+    @Test
+    public void everyCallRegistersItsOwnIdentity() throws Exception {
         AtomicInteger calls = new AtomicInteger();
         PlaybackDevice.resetForTest((url, headers, body) -> {
             calls.incrementAndGet();
@@ -182,14 +198,16 @@ public class PlaybackSourceTest {
         try {
             List<Future<PlaybackDevice.Identity>> results = new ArrayList<>();
             for (int i = 0; i < 4; i++) results.add(pool.submit(PlaybackDevice::fresh));
-            for (Future<PlaybackDevice.Identity> f : results) assertEquals(DEVICE_ID, f.get(5, TimeUnit.SECONDS).deviceId);
+            for (Future<PlaybackDevice.Identity> f : results)
+                assertEquals(DEVICE_ID, f.get(5, TimeUnit.SECONDS).deviceId);
         } finally {
             pool.shutdownNow();
         }
         assertEquals(4, calls.get());
     }
 
-    @Test public void consecutiveEpisodesDoNotReuseAnIdentity() throws Exception {
+    @Test
+    public void consecutiveEpisodesDoNotReuseAnIdentity() throws Exception {
         AtomicInteger registrations = new AtomicInteger();
         PlaybackDevice.resetForTest((url, headers, body) -> {
             registrations.incrementAndGet();
@@ -212,7 +230,8 @@ public class PlaybackSourceTest {
         assertNotSame(used.get(0), used.get(1));
     }
 
-    @Test public void failureIsReusedOnlyDuringCooldown() throws Exception {
+    @Test
+    public void failureIsReusedOnlyDuringCooldown() throws Exception {
         AtomicInteger calls = new AtomicInteger();
         boolean[] healthy = {false};
         PlaybackDevice.resetForTest((url, headers, body) -> {
@@ -233,7 +252,8 @@ public class PlaybackSourceTest {
         assertEquals(2, calls.get());
     }
 
-    @Test public void emptyOrNonJsonRegistrationIsFailure() throws Exception {
+    @Test
+    public void emptyOrNonJsonRegistrationIsFailure() throws Exception {
         PlaybackDevice.resetForTest((url, headers, body) -> new PlaybackDevice.Reply(200, ""));
         assertTrue(expectRegistrationFailure().getMessage().contains("空响应"));
         PlaybackDevice.resetForTest((url, headers, body) -> new PlaybackDevice.Reply(200, "private"));
@@ -246,7 +266,8 @@ public class PlaybackSourceTest {
         assertTrue(expectRegistrationFailure().getMessage().contains("HTTP 503"));
     }
 
-    @Test public void registrationRejectionsRemainTerminalDuringCooldown() {
+    @Test
+    public void registrationRejectionsRemainTerminalDuringCooldown() {
         for (int status : new int[]{401, 403, 429, 200}) {
             AtomicInteger calls = new AtomicInteger();
             PlaybackDevice.resetForTest((url, headers, body) -> {
@@ -261,7 +282,8 @@ public class PlaybackSourceTest {
         }
     }
 
-    @Test public void registrationWaitsForRetryAfterSecondsOrDate() throws Exception {
+    @Test
+    public void registrationWaitsForRetryAfterSecondsOrDate() throws Exception {
         String date = java.time.ZonedDateTime.now(java.time.ZoneOffset.UTC).plusSeconds(60)
                 .format(java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME);
         for (String retry : new String[]{"60", date}) {
@@ -277,7 +299,8 @@ public class PlaybackSourceTest {
         }
     }
 
-    @Test public void cancelledRegistrationDoesNotBlockNextRequest() throws Exception {
+    @Test
+    public void cancelledRegistrationDoesNotBlockNextRequest() throws Exception {
         AtomicInteger calls = new AtomicInteger();
         PlaybackDevice.resetForTest((url, headers, body) -> {
             if (calls.incrementAndGet() == 1) throw new java.io.InterruptedIOException();
@@ -290,7 +313,8 @@ public class PlaybackSourceTest {
 
     // ==================== 签名播放请求 ====================
 
-    @Test public void playbackRequestIsSignedWithTheRegisteredIdentityAndCookie() throws Exception {
+    @Test
+    public void playbackRequestIsSignedWithTheRegisteredIdentityAndCookie() throws Exception {
         PlaybackDevice.resetForTest((url, headers, body) -> new PlaybackDevice.Reply(200, okReply().text,
                 Arrays.asList("install_id=11; Path=/; Domain=fqnovel.com", "ttreq=1$abc; Path=/", "other=secret; Path=/")));
         PlaybackDevice.Identity id = PlaybackDevice.fresh();
@@ -325,14 +349,16 @@ public class PlaybackSourceTest {
         assertFalse(AppSource.deviceBase().containsKey("device_id"));
     }
 
-    @Test public void registrationWithoutCookiesStillSignsWithoutCookieHeader() throws Exception {
+    @Test
+    public void registrationWithoutCookiesStillSignsWithoutCookieHeader() throws Exception {
         PlaybackDevice.resetForTest((url, headers, body) -> okReply());
         PlaybackDevice.Identity id = PlaybackDevice.fresh();
         assertEquals("", id.cookie);
         assertFalse(AppSource.signPlayback("https://h/p", id, new java.util.LinkedHashMap<>(), null, 1L).headers.containsKey("Cookie"));
     }
 
-    @Test public void httpServerFailureMovesToTheNextRouteAndIsReportedLast() throws Exception {
+    @Test
+    public void httpServerFailureMovesToTheNextRouteAndIsReportedLast() throws Exception {
         PlaybackDevice.resetForTest((url, headers, body) -> okReply());
         List<String> hosts = new ArrayList<>();
         AppSource.setPlaybackPostForTest((body, identity, host, deadline) -> {
@@ -348,7 +374,8 @@ public class PlaybackSourceTest {
         assertEquals(Arrays.asList(AppSource.VIDEO_API_HOST, AppSource.RETRY_HOST), hosts);
     }
 
-    @Test public void emptyRoutesReachTheAlternateHostWithoutRepeatingTheGet() throws Exception {
+    @Test
+    public void emptyRoutesReachTheAlternateHostWithoutRepeatingTheGet() throws Exception {
         AtomicInteger registrations = new AtomicInteger();
         PlaybackDevice.resetForTest((url, headers, body) -> {
             registrations.incrementAndGet();
@@ -379,8 +406,11 @@ public class PlaybackSourceTest {
         assertSame(used.get(0), used.get(2));
     }
 
-    /** 2026-11-09 issue #3：GET 只给缺密钥的内联片源时，POST 仍可能给出完整片源，不能就此报「片源不可用」。 */
-    @Test public void unusableModelOnOneRouteMovesToTheNextRoute() throws Exception {
+    /**
+     * 2026-11-09 issue #3：GET 只给缺密钥的内联片源时，POST 仍可能给出完整片源，不能就此报「片源不可用」。
+     */
+    @Test
+    public void unusableModelOnOneRouteMovesToTheNextRoute() throws Exception {
         PlaybackDevice.resetForTest((url, headers, body) -> okReply());
         Map<String, Object> broken = Json.obj();
         List<Object> brokenList = Json.arr();
@@ -391,7 +421,10 @@ public class PlaybackSourceTest {
         goodList.add(item("bytevc1", 1080, 1920, "https://v1.qznovelvod.com/1080.mp4", VALID_SPADE));
         good.put("video_list", goodList);
         AtomicInteger tabs = new AtomicInteger();
-        AppSource.setPlaybackTabForTest((vid, identity, deadline) -> { tabs.incrementAndGet(); return response(vid, broken); });
+        AppSource.setPlaybackTabForTest((vid, identity, deadline) -> {
+            tabs.incrementAndGet();
+            return response(vid, broken);
+        });
         AppSource.setPlaybackPostForTest((body, identity, host, deadline) -> response("7600000000000000001", good));
         assertEquals("https://v1.qznovelvod.com/1080.mp4", AppSource.fetch("7600000000000000001", "auto").url);
         assertEquals(1, tabs.get());
@@ -399,21 +432,31 @@ public class PlaybackSourceTest {
 
     // ==================== 单集接口（2026-11-11） ====================
 
-    @Test public void singlePlaybackSucceedsWithoutCallingLegacyPaths() throws Exception {
+    @Test
+    public void singlePlaybackSucceedsWithoutCallingLegacyPaths() throws Exception {
         PlaybackDevice.resetForTest((url, headers, body) -> okReply());
         AtomicInteger legacy = new AtomicInteger();
         Stream.VideoTrack track = new Stream.VideoTrack();
         track.url = "https://v1.qznovelvod.com/single.mp4";
         AppSource.setSinglePlaybackForTest((vid, quality, identity, deadline) -> track);
-        AppSource.setPlaybackTabForTest((vid, identity, deadline) -> { legacy.incrementAndGet(); return null; });
-        AppSource.setPlaybackPostForTest((body, identity, host, deadline) -> { legacy.incrementAndGet(); throw new IOException(); });
+        AppSource.setPlaybackTabForTest((vid, identity, deadline) -> {
+            legacy.incrementAndGet();
+            return null;
+        });
+        AppSource.setPlaybackPostForTest((body, identity, host, deadline) -> {
+            legacy.incrementAndGet();
+            throw new IOException();
+        });
         assertSame(track, AppSource.fetch("7600000000000000001", "auto"));
         assertEquals(0, legacy.get());
     }
 
-    @Test public void emptySingleReplyFallsBackToLegacyRoutes() throws Exception {
+    @Test
+    public void emptySingleReplyFallsBackToLegacyRoutes() throws Exception {
         PlaybackDevice.resetForTest((url, headers, body) -> okReply());
-        AppSource.setSinglePlaybackForTest((vid, quality, identity, deadline) -> { throw new AppSource.EmptyPlaybackResponseException(); });
+        AppSource.setSinglePlaybackForTest((vid, quality, identity, deadline) -> {
+            throw new AppSource.EmptyPlaybackResponseException();
+        });
         Map<String, Object> good = Json.obj();
         List<Object> list = Json.arr();
         list.add(item("h264", 1080, 1920, "https://v1.qznovelvod.com/legacy.mp4", VALID_SPADE));
@@ -422,12 +465,15 @@ public class PlaybackSourceTest {
         assertEquals("https://v1.qznovelvod.com/legacy.mp4", AppSource.fetch("7600000000000000001", "auto").url);
     }
 
-    @Test public void singleModelErrorIsReportedWhenLegacyRoutesAreEmpty() throws Exception {
+    @Test
+    public void singleModelErrorIsReportedWhenLegacyRoutesAreEmpty() throws Exception {
         PlaybackDevice.resetForTest((url, headers, body) -> okReply());
         AppSource.setSinglePlaybackForTest((vid, quality, identity, deadline) -> {
             throw new IllegalStateException("本集仅提供 ByteVC2");
         });
-        AppSource.setPlaybackPostForTest((body, identity, host, deadline) -> { throw new AppSource.EmptyPlaybackResponseException(); });
+        AppSource.setPlaybackPostForTest((body, identity, host, deadline) -> {
+            throw new AppSource.EmptyPlaybackResponseException();
+        });
         try {
             AppSource.fetch("7600000000000000001", "auto");
             fail();
@@ -438,7 +484,8 @@ public class PlaybackSourceTest {
         }
     }
 
-    @Test public void inlineMapDoesNotRequireFallbackUrl() throws Exception {
+    @Test
+    public void inlineMapDoesNotRequireFallbackUrl() throws Exception {
         String vid = "7600000000000000001";
         Map<String, Object> list = Json.obj();
         list.put("video_1", item("h264", 720, 1280, "https://v1.qznovelvod.com/test.mp4", VALID_SPADE));
@@ -447,7 +494,8 @@ public class PlaybackSourceTest {
         assertEquals("https://v1.qznovelvod.com/test.mp4", AppSource.parseModel(vid, response(vid, model), "auto", Long.MAX_VALUE).url);
     }
 
-    @Test public void singleUrlIsSortedAndUsesSingleVersion() {
+    @Test
+    public void singleUrlIsSortedAndUsesSingleVersion() {
         PlaybackDevice.Identity id = new PlaybackDevice.Identity("1111", "2222", "cd", "");
         String url = AppSource.singleUrl(id, 1700000000123L);
         assertTrue(url.startsWith("https://api5-normal-sinfonlineb.fqnovel.com/novel/player/video_model/v1/?_rticket=1700000000123&ac=wifi&"));
@@ -459,14 +507,18 @@ public class PlaybackSourceTest {
         assertTrue(url.contains("host_abi=arm64-v8a"));
     }
 
-    @Test public void unusableModelOnEveryRouteReportsTheModelError() throws Exception {
+    @Test
+    public void unusableModelOnEveryRouteReportsTheModelError() throws Exception {
         PlaybackDevice.resetForTest((url, headers, body) -> okReply());
         Map<String, Object> broken = Json.obj();
         List<Object> brokenList = Json.arr();
         brokenList.add(keylessEncryptedItem());
         broken.put("video_list", brokenList);
         AtomicInteger requests = new AtomicInteger();
-        AppSource.setPlaybackTabForTest((vid, identity, deadline) -> { requests.incrementAndGet(); return response(vid, broken); });
+        AppSource.setPlaybackTabForTest((vid, identity, deadline) -> {
+            requests.incrementAndGet();
+            return response(vid, broken);
+        });
         AppSource.setPlaybackPostForTest((body, identity, host, deadline) -> {
             requests.incrementAndGet();
             throw new AppSource.EmptyPlaybackResponseException();
@@ -482,7 +534,8 @@ public class PlaybackSourceTest {
         assertEquals(AppSource.PLAYBACK_ROUTES.length, requests.get());
     }
 
-    @Test public void emptyPlaybackResponseIsDistinctFromMissingPlaybackData() {
+    @Test
+    public void emptyPlaybackResponseIsDistinctFromMissingPlaybackData() {
         try {
             AppSource.parsePlaybackResponse("  ");
             fail();
@@ -497,7 +550,8 @@ public class PlaybackSourceTest {
         }
     }
 
-    @Test public void emptyPostReusesTheSameIdentityAndBodyOnTheAlternateHost() throws Exception {
+    @Test
+    public void emptyPostReusesTheSameIdentityAndBodyOnTheAlternateHost() throws Exception {
         AtomicInteger registrations = new AtomicInteger();
         PlaybackDevice.resetForTest((url, headers, body) -> {
             registrations.incrementAndGet();
@@ -528,7 +582,8 @@ public class PlaybackSourceTest {
         assertEquals(Arrays.asList(AppSource.VIDEO_API_HOST, AppSource.RETRY_HOST), hosts);
     }
 
-    @Test public void secondEmptyPlaybackResponseIsNotRetriedAgain() throws Exception {
+    @Test
+    public void secondEmptyPlaybackResponseIsNotRetriedAgain() throws Exception {
         AtomicInteger registrations = new AtomicInteger();
         PlaybackDevice.resetForTest((url, headers, body) -> {
             registrations.incrementAndGet();
@@ -546,7 +601,8 @@ public class PlaybackSourceTest {
         assertEquals(1, registrations.get());
     }
 
-    @Test public void emptyFallbackDoesNotMaskTheOriginalErrorWithAnotherRegistration() throws Exception {
+    @Test
+    public void emptyFallbackDoesNotMaskTheOriginalErrorWithAnotherRegistration() throws Exception {
         AtomicInteger registrations = new AtomicInteger();
         PlaybackDevice.resetForTest((url, headers, body) -> {
             if (registrations.incrementAndGet() > 1) throw new IOException("offline");
@@ -566,7 +622,8 @@ public class PlaybackSourceTest {
 
     // ==================== video_tab 播放模型 ====================
 
-    @Test public void tabRequestCarriesEveryVideoModelField() throws Exception {
+    @Test
+    public void tabRequestCarriesEveryVideoModelField() throws Exception {
         PlaybackDevice.resetForTest((url, headers, body) -> okReply());
         PlaybackDevice.Identity id = PlaybackDevice.fresh();
         String url = AppSource.signPlayback("https://" + AppSource.VIDEO_API_HOST + "/reading/bookapi/video_tab/multi_video_model/v1/",
@@ -578,7 +635,8 @@ public class PlaybackSourceTest {
         assertEquals(1, count(query, "device_id="));
     }
 
-    @Test public void tabResponseIsNormalizedOrRejected() throws Exception {
+    @Test
+    public void tabResponseIsNormalizedOrRejected() throws Exception {
         String vid = "7600000000000000001";
         Map<String, Object> j = AppSource.parseTabResponse(vid, "{\"code\":0,\"data\":{\"video_model_data\":{\""
                 + vid + "\":{\"video_model\":\"{\\\"video_list\\\":[{\\\"codec_type\\\":\\\"bytevc1\\\"}]}\"}}}}");
@@ -594,7 +652,8 @@ public class PlaybackSourceTest {
                 + "\":{\"video_model\":{\"video_list\":[]}}}}}"));
     }
 
-    @Test public void tabModelIsPlayedWithoutOldEndpoint() throws Exception {
+    @Test
+    public void tabModelIsPlayedWithoutOldEndpoint() throws Exception {
         PlaybackDevice.resetForTest((url, headers, body) -> okReply());
         List<Object> list = Json.arr();
         list.add(item("bytevc2", 720, 1280, "https://v1.qznovelvod.com/vvc.mp4", VALID_SPADE));
@@ -602,16 +661,22 @@ public class PlaybackSourceTest {
         Map<String, Object> model = Json.obj();
         model.put("video_list", list);
         AppSource.setPlaybackTabForTest((vid, identity, deadline) -> response(vid, model));
-        AppSource.setPlaybackPostForTest((body, identity, host, deadline) -> { throw new AssertionError("旧接口不应被请求"); });
+        AppSource.setPlaybackPostForTest((body, identity, host, deadline) -> {
+            throw new AssertionError("旧接口不应被请求");
+        });
         Stream.VideoTrack t = AppSource.fetch("7600000000000000001", "auto");
         assertEquals("bytevc2 被过滤", "https://v1.qznovelvod.com/1080.mp4", t.url);
     }
 
-    @Test public void unavailableTabFallsBackToOldEndpoint() throws Exception {
+    @Test
+    public void unavailableTabFallsBackToOldEndpoint() throws Exception {
         PlaybackDevice.resetForTest((url, headers, body) -> okReply());
         AtomicInteger tabs = new AtomicInteger();
         AtomicInteger posts = new AtomicInteger();
-        AppSource.setPlaybackTabForTest((vid, identity, deadline) -> { tabs.incrementAndGet(); return null; });
+        AppSource.setPlaybackTabForTest((vid, identity, deadline) -> {
+            tabs.incrementAndGet();
+            return null;
+        });
         AppSource.setPlaybackPostForTest((body, identity, host, deadline) -> {
             posts.incrementAndGet();
             throw new IllegalStateException("reached old endpoint");
@@ -628,7 +693,8 @@ public class PlaybackSourceTest {
 
     // ==================== 内联片源模型 ====================
 
-    @Test public void inlineVideoListIsUsedWithoutFallbackRequest() throws Exception {
+    @Test
+    public void inlineVideoListIsUsedWithoutFallbackRequest() throws Exception {
         AppSource.setHardwareHevcSizeSupportForTest((width, height) -> width == 1080 && height == 1920);
         List<Object> list = Json.arr();
         list.add(item("h264", 720, 1280, "https://v1.qznovelvod.com/avc.mp4", VALID_SPADE));
@@ -645,7 +711,8 @@ public class PlaybackSourceTest {
         assertEquals("1080p", t.definition);
     }
 
-    @Test public void autoQualityUsesShortEdgeAndFallsBackToDefinitionWhenSizeIsMissing() throws Exception {
+    @Test
+    public void autoQualityUsesShortEdgeAndFallsBackToDefinitionWhenSizeIsMissing() throws Exception {
         AppSource.setHardwareHevcSizeSupportForTest((width, height) -> width == 1920 && height == 1080);
         String vid = "123";
         Map<String, Object> low = item("h264", 1280, 720, "https://v1.qznovelvod.com/720-avc.mp4", VALID_SPADE);
@@ -659,7 +726,8 @@ public class PlaybackSourceTest {
         assertEquals(highAvc.get("main_url"), AppSource.parseModel(vid, response(vid, model), "auto", Long.MAX_VALUE).url);
     }
 
-    @Test public void autoQualityPrefersAvcWhenHigherHevcSizeIsUnsupportedOrUnknown() throws Exception {
+    @Test
+    public void autoQualityPrefersAvcWhenHigherHevcSizeIsUnsupportedOrUnknown() throws Exception {
         AppSource.setHardwareHevcSizeSupportForTest((width, height) -> width == 1920 && height == 1080);
         String vid = "123";
         Map<String, Object> avc = item("h264", 1280, 720, "https://v1.qznovelvod.com/720-avc.mp4", VALID_SPADE);
@@ -674,7 +742,8 @@ public class PlaybackSourceTest {
         assertEquals(unsupported.get("main_url"), AppSource.parseModel(vid, response(vid, model), "auto", Long.MAX_VALUE).url);
     }
 
-    @Test public void inlineModelMayBeJsonStringAndHonoursRequestedQuality() throws Exception {
+    @Test
+    public void inlineModelMayBeJsonStringAndHonoursRequestedQuality() throws Exception {
         List<Object> list = Json.arr();
         list.add(item("h264", 540, 960, "https://v1.qznovelvod.com/540.mp4", VALID_SPADE));
         list.add(item("bytevc1", 1080, 1920, "https://v1.qznovelvod.com/1080.mp4", VALID_SPADE));
@@ -685,7 +754,8 @@ public class PlaybackSourceTest {
         assertEquals("https://v1.qznovelvod.com/1080.mp4", t.url);
     }
 
-    @Test public void manualQualityPrefersExactMatchAndFallsBackToNearestAvailableTrack() throws Exception {
+    @Test
+    public void manualQualityPrefersExactMatchAndFallsBackToNearestAvailableTrack() throws Exception {
         String vid = "123";
         Map<String, Object> low = item("h264", 854, 480, "https://v1.qznovelvod.com/480.mp4", null);
         Map<String, Object> midHevc = item("bytevc1", 720, 1280, "https://v1.qznovelvod.com/720-hevc.mp4", null);
@@ -714,7 +784,8 @@ public class PlaybackSourceTest {
         assertEquals(high.get("main_url"), AppSource.parseModel(vid, response(vid, model), "720p", Long.MAX_VALUE).url);
     }
 
-    @Test public void supplementalListFallsBackToNearestQualityWhenRequestedTierIsMissing() throws Exception {
+    @Test
+    public void supplementalListFallsBackToNearestQualityWhenRequestedTierIsMissing() throws Exception {
         String vid = "123";
         Map<String, Object> model = Json.obj();
         model.put("fallback_api", "https://vod.snssdk.com/video/fallback");
@@ -723,13 +794,18 @@ public class PlaybackSourceTest {
                 AppSource.parseModel(vid, response(vid, model), "720p", Long.MAX_VALUE).url);
     }
 
-    @Test public void websiteFallbackStillPlaysUnderManualQualityPreference() throws Exception {
+    @Test
+    public void websiteFallbackStillPlaysUnderManualQualityPreference() throws Exception {
         PlaybackDevice.resetForTest((url, headers, body) -> okReply());
         AppSource.setSinglePlaybackForTest((vid, quality, identity, deadline) -> {
             throw new AppSource.EmptyPlaybackResponseException();
         });
-        AppSource.setPlaybackTabForTest((vid, identity, deadline) -> { throw new AppSource.EmptyPlaybackResponseException(); });
-        AppSource.setPlaybackPostForTest((body, identity, host, deadline) -> { throw new AppSource.EmptyPlaybackResponseException(); });
+        AppSource.setPlaybackTabForTest((vid, identity, deadline) -> {
+            throw new AppSource.EmptyPlaybackResponseException();
+        });
+        AppSource.setPlaybackPostForTest((body, identity, host, deadline) -> {
+            throw new AppSource.EmptyPlaybackResponseException();
+        });
         Stream.VideoTrack track = new Stream.VideoTrack();
         AppSource.setAdditionalPlaybackForTest(null, null, (series, vid, deadline) -> track);
         track.definition = "网页 360P";
@@ -738,7 +814,9 @@ public class PlaybackSourceTest {
         assertSame(track, AppSource.fetch("1", "1080p", "99"));
     }
 
-    /** 内联 1080P 缺加密信息；备用接口返回带密钥的片源。 */
+    /**
+     * 内联 1080P 缺加密信息；备用接口返回带密钥的片源。
+     */
     private static Map<String, Object> incompleteInlineModel() {
         List<Object> list = Json.arr();
         list.add(item("h264", 1080, 1920, "https://v1.qznovelvod.com/nokey.mp4", null));
@@ -765,7 +843,8 @@ public class PlaybackSourceTest {
         return outer;
     }
 
-    @Test public void inlineWithoutEncryptionInfoUsesVerifiedFallback() throws Exception {
+    @Test
+    public void inlineWithoutEncryptionInfoUsesVerifiedFallback() throws Exception {
         String vid = "7600000000000000011";
         AppSource.setPlaybackFallbackForTest((url, deadline) -> fallbackReply("v0abc", 60.2, 1080));
         Stream.VideoTrack t = AppSource.parseModel(vid, response(vid, incompleteInlineModel()), "auto", Long.MAX_VALUE);
@@ -773,7 +852,8 @@ public class PlaybackSourceTest {
         assertTrue(t.encrypt);
     }
 
-    @Test public void supplementalModelRefusalStopsAllFurtherReads() {
+    @Test
+    public void supplementalModelRefusalStopsAllFurtherReads() {
         String vid = "7600000000000000011";
         long episodeDeadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(2);
         AtomicInteger reads = new AtomicInteger();
@@ -787,7 +867,8 @@ public class PlaybackSourceTest {
         assertEquals(1, reads.get());
     }
 
-    @Test public void fallbackMustMatchIdentityDurationAndQuality() {
+    @Test
+    public void fallbackMustMatchIdentityDurationAndQuality() {
         String vid = "7600000000000000012";
         Map<String, Map<String, Object>> replies = new java.util.LinkedHashMap<>();
         replies.put("其他视频", fallbackReply("v0other", 60.0, 1080));
@@ -806,13 +887,16 @@ public class PlaybackSourceTest {
         });
     }
 
-    @Test public void declaredEncryptedInlineItemDoesNotTryFallback() throws Exception {
+    @Test
+    public void declaredEncryptedInlineItemDoesNotTryFallback() throws Exception {
         String vid = "7600000000000000013";
         Map<String, Object> model = incompleteInlineModel();
         Map<String, Object> info = Json.obj();
         info.put("encrypt", true);
         ((Map<String, Object>) ((List<Object>) model.get("video_list")).get(0)).put("encrypt_info", info);
-        AppSource.setPlaybackFallbackForTest((url, deadline) -> { throw new AssertionError("不应请求备用接口"); });
+        AppSource.setPlaybackFallbackForTest((url, deadline) -> {
+            throw new AssertionError("不应请求备用接口");
+        });
         try {
             AppSource.parseModel(vid, response(vid, model), "auto", Long.MAX_VALUE);
             fail();
@@ -821,7 +905,8 @@ public class PlaybackSourceTest {
         }
     }
 
-    @Test public void byteVc2OnlyEpisodeSaysSoInsteadOfGenericFailure() throws Exception {
+    @Test
+    public void byteVc2OnlyEpisodeSaysSoInsteadOfGenericFailure() throws Exception {
         String vid = "7600000000000000014";
         List<Object> list = Json.arr();
         list.add(item("bytevc2", 1080, 1920, "https://v1.qznovelvod.com/vc2.mp4", VALID_SPADE));
@@ -835,7 +920,9 @@ public class PlaybackSourceTest {
         }
     }
 
-    /** 备用接口回复：单档指定编码、编号与时长（ByteVC2 兼容请求测试用）。 */
+    /**
+     * 备用接口回复：单档指定编码、编号与时长（ByteVC2 兼容请求测试用）。
+     */
     private static Map<String, Object> codecReply(String codec, String id, double duration) {
         Map<String, Object> reply = fallbackReply(id, duration, 720);
         Map<String, Object> data = Json.optObj(Json.optObj(reply.get("video_info")).get("data"));
@@ -856,7 +943,8 @@ public class PlaybackSourceTest {
         return model;
     }
 
-    @Test public void byteVc2OnlyEpisodeRetriesFallbackWithCompatibilityCodec() throws Exception {
+    @Test
+    public void byteVc2OnlyEpisodeRetriesFallbackWithCompatibilityCodec() throws Exception {
         String vid = "7600000000000000015";
         List<String> urls = new ArrayList<>();
         // 2026-11-10 实测：codec_type=1 给出 h265（issue #3，第六季第 58 集）。
@@ -898,7 +986,8 @@ public class PlaybackSourceTest {
                 AppSource.parseModel(vid, response(vid, bare), "auto", Long.MAX_VALUE).url);
     }
 
-    @Test public void byteVc2CompatibilityAnswerMustStillBeCompatibleAndSameVideo() throws Exception {
+    @Test
+    public void byteVc2CompatibilityAnswerMustStillBeCompatibleAndSameVideo() throws Exception {
         String vid = "7600000000000000016";
         Map<String, Map<String, Object>> replies = new LinkedHashMap<>();
         replies.put("仍是 ByteVC2", codecReply("bytevc2", "v0vc2", 60.0));
@@ -923,8 +1012,11 @@ public class PlaybackSourceTest {
         }
     }
 
-    /** 2026-11-09 issue #3：未加密的分集整个省略 encrypt_info，且没有可用的备用片源时按明文播放。 */
-    @Test public void inlineItemWithoutEncryptionInfoIsPlayedAsPlainWhenNoFallbackConfirms() throws Exception {
+    /**
+     * 2026-11-09 issue #3：未加密的分集整个省略 encrypt_info，且没有可用的备用片源时按明文播放。
+     */
+    @Test
+    public void inlineItemWithoutEncryptionInfoIsPlayedAsPlainWhenNoFallbackConfirms() throws Exception {
         List<Object> list = Json.arr();
         list.add(item("bytevc1", 720, 1280, "https://v1.qznovelvod.com/plain.mp4", null));
         Map<String, Object> model = Json.obj();
@@ -935,13 +1027,15 @@ public class PlaybackSourceTest {
         assertEquals("", t.spadeA);
     }
 
-    @Test public void plainDownloadRejectsProtectedIndex() {
+    @Test
+    public void plainDownloadRejectsProtectedIndex() {
         assertTrue(Stream.hasProtection("\0\0\0\0moovtrakstsdencvsinf".getBytes(StandardCharsets.ISO_8859_1)));
         assertTrue(Stream.hasProtection("\0\0\0\0moovtrakstsdenca".getBytes(StandardCharsets.ISO_8859_1)));
         assertFalse(Stream.hasProtection("\0\0\0\0moovtrakstsdhvc1mp4a".getBytes(StandardCharsets.ISO_8859_1)));
     }
 
-    @Test public void onlyTheSelectedExplicitlyClearRepresentationProvidesMirrors() throws Exception {
+    @Test
+    public void onlyTheSelectedExplicitlyClearRepresentationProvidesMirrors() throws Exception {
         String vid = "7600000000000000003", backup = "https://v2.fqnovelvod.com/high.mp4";
         Map<String, Object> selected = item("h264", 1080, 1920, "https://v1.qznovelvod.com/high.mp4", null);
         selected.put("encrypt_info", java.util.Collections.singletonMap("encrypt", false));
@@ -960,7 +1054,8 @@ public class PlaybackSourceTest {
         assertTrue(track.backupUrls.isEmpty());
     }
 
-    @Test public void inlineEncryptedItemWithoutSpadeIsNotPlayedAsPlaintext() throws Exception {
+    @Test
+    public void inlineEncryptedItemWithoutSpadeIsNotPlayedAsPlaintext() throws Exception {
         List<Object> list = Json.arr();
         list.add(keylessEncryptedItem());
         Map<String, Object> model = Json.obj();
@@ -982,7 +1077,8 @@ public class PlaybackSourceTest {
         assertFalse(t.encrypt);
     }
 
-    @Test public void inlineMediaOutsideCdnAllowListIsRejected() throws Exception {
+    @Test
+    public void inlineMediaOutsideCdnAllowListIsRejected() throws Exception {
         List<Object> list = Json.arr();
         list.add(item("h264", 720, 1280, "https://evil.invalid/x.mp4", VALID_SPADE));
         Map<String, Object> model = Json.obj();
@@ -995,7 +1091,8 @@ public class PlaybackSourceTest {
         }
     }
 
-    @Test public void onlyTheRequestedEpisodeModelIsUsed() throws Exception {
+    @Test
+    public void onlyTheRequestedEpisodeModelIsUsed() throws Exception {
         List<Object> list = Json.arr();
         list.add(item("h264", 720, 1280, "https://v1.qznovelvod.com/other.mp4", VALID_SPADE));
         Map<String, Object> model = Json.obj();
@@ -1047,7 +1144,9 @@ public class PlaybackSourceTest {
         return m;
     }
 
-    /** 明确声明加密却没有 spade_a 的档位：任何时候都不能当明文播放。 */
+    /**
+     * 明确声明加密却没有 spade_a 的档位：任何时候都不能当明文播放。
+     */
     private static Map<String, Object> keylessEncryptedItem() {
         Map<String, Object> m = item("h264", 720, 1280, "https://v1.qznovelvod.com/nokey.mp4", null);
         Map<String, Object> enc = Json.obj();

@@ -39,20 +39,23 @@ internal class NextEpisode(private val scope: CoroutineScope) {
     private var job: Deferred<PreparedVideo?>? = null
     private var readyAt = 0L
     private var warming: Job? = null
-    @Volatile private var warmReader: ProgressiveMedia.Reader? = null
+    @Volatile
+    private var warmReader: ProgressiveMedia.Reader? = null
 
     // The video address is signed and expires, so an old one is not worth trying.
     fun has(target: Int) = job != null && page == target &&
-        (job?.isCompleted != true || SystemClock.elapsedRealtime() - readyAt < 5 * 60_000)
+            (job?.isCompleted != true || SystemClock.elapsedRealtime() - readyAt < 5 * 60_000)
 
     fun start(target: Int, load: suspend () -> PreparedVideo) {
         if (has(target)) return
         close()
         page = target
         val opening = scope.async {
-            try { load().also { readyAt = SystemClock.elapsedRealtime() } }
-            catch (e: CancellationException) { throw e }
-            catch (e: Exception) {
+            try {
+                load().also { readyAt = SystemClock.elapsedRealtime() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
                 logFailure("preload failed; it will load normally", e)
                 null
             }
@@ -71,7 +74,12 @@ internal class NextEpisode(private val scope: CoroutineScope) {
                     val end = minOf(session.length(), WARM_BYTES)
                     var at = 0L
                     while (at < end) {
-                        val count = reader.read(at, buffer, 0, minOf(buffer.size.toLong(), end - at).toInt())
+                        val count = reader.read(
+                            at,
+                            buffer,
+                            0,
+                            minOf(buffer.size.toLong(), end - at).toInt()
+                        )
                         if (count <= 0) break
                         at += count
                     }
@@ -97,12 +105,15 @@ internal class NextEpisode(private val scope: CoroutineScope) {
     /** Hands the video over, waiting if it is still opening; the caller then closes its session. */
     suspend fun take(target: Int): PreparedVideo? {
         // Going somewhere else: stop the unwanted preload so it does not slow down this episode.
-        if (!has(target)) { close(); return null }
+        if (!has(target)) {
+            close(); return null
+        }
         val taken = job ?: return null
         stopWarm()
         job = null
-        try { return taken.await() }
-        catch (e: CancellationException) {
+        try {
+            return taken.await()
+        } catch (e: CancellationException) {
             discard(taken)
             throw e
         }
@@ -118,7 +129,9 @@ internal class NextEpisode(private val scope: CoroutineScope) {
     private fun discard(old: Deferred<PreparedVideo?>) {
         old.cancel()
         // Runs at once if it had already finished, and then there is a session to close.
-        old.invokeOnCompletion { failure -> if (failure == null) old.getCompleted()?.let(::release) }
+        old.invokeOnCompletion { failure ->
+            if (failure == null) old.getCompleted()?.let(::release)
+        }
     }
 }
 
@@ -128,6 +141,7 @@ internal class NextEpisode(private val scope: CoroutineScope) {
  */
 internal class LeftEpisodes {
     private class Left(val page: Int, val video: PreparedVideo, val at: Long)
+
     private val kept = ArrayDeque<Left>()
 
     fun keep(page: Int, video: PreparedVideo) {

@@ -17,26 +17,29 @@ import java.util.Set;
 
 /**
  * 纯文件 / 纯算法 MP4 CENC 解密。
- *
+ * <p>
  * 移植自 server/src/mp4.js。与原实现的关键差异：不使用正则扫描字节流，
  * 而是完整解析 ISO BMFF 盒结构，因此对多 trak、大小端、64 位偏移都更稳健。
- *
+ * <p>
  * 解密方案：CENC 的 AES-128-CTR，计数器为 128 位大端，
- *   counter = (base_iv_high64 + sampleIndex) << 64，即低 64 位恒为 0。
+ * counter = (base_iv_high64 + sampleIndex) << 64，即低 64 位恒为 0。
  */
 public final class Mp4 {
 
-    /** 需要在 trak 内递归查找的容器盒。 */
+    /**
+     * 需要在 trak 内递归查找的容器盒。
+     */
     private static final Set<String> CONTAINERS = new HashSet<>(java.util.Arrays.asList(
             "moov", "trak", "mdia", "minf", "stbl", "edts", "dinf", "udta", "mvex", "moof", "traf"));
 
-    private Mp4() {}
+    private Mp4() {
+    }
 
     // ==================== 字节视图（支持非零基址） ====================
 
     /**
      * 一段字节 + 它在文件中的起始绝对偏移。
-     *
+     * <p>
      * 为什么需要它：Box.start 记录的是**文件绝对偏移**，而大小端读取助手
      * 直接用绝对下标索引字节数组。整文件读入内存时 base 恒为 0；
      * 但流式方案只把 moov 段（几MB）载入内存时，该段首字节对应的文件偏移
@@ -51,14 +54,20 @@ public final class Mp4 {
             this.base = base;
         }
 
-        /** 整文件视图（base = 0），等价于历史行为。 */
+        /**
+         * 整文件视图（base = 0），等价于历史行为。
+         */
         public static ByteView whole(byte[] buf) {
             return new ByteView(buf, 0);
         }
 
-        long idx(long fileOffset) { return fileOffset - base; }
+        long idx(long fileOffset) {
+            return fileOffset - base;
+        }
 
-        /** 越界安全的取字节；越界返回 0（调用点均已有边界校验）。 */
+        /**
+         * 越界安全的取字节；越界返回 0（调用点均已有边界校验）。
+         */
         int at(long fileOffset) {
             long i = idx(fileOffset);
             return (i < 0 || i >= b.length) ? 0 : (b[(int) i] & 0xFF);
@@ -69,35 +78,46 @@ public final class Mp4 {
 
     /**
      * 样本字节的随机读写存储。
-     *
+     * <p>
      * 引入它的目的：解密只需按样本表逐个读写 [offset, offset+size) 区间，
      * 没有任何跨样本依赖（AES-CTR 每样本独立计数器，长度守恒），
      * 因此完全不需要把整个 MP4 读进堆内存 —— 这是原实现内存暴涨的根因。
      */
     public interface SampleStore {
-        /** 存储总长度（字节）。 */
+        /**
+         * 存储总长度（字节）。
+         */
         long length();
 
         /**
          * 读取 [off, off+len) 区间。
-         *
+         * <p>
          * ⚠️ 实现**可以复用同一缓冲**：返回的数组仅保证在下一次 read/write
          * 调用之前有效。两个调用点（decryptTrack / verifyVideoIv）拿到后都
          * 立刻交给 AES-CTR 并只使用返回值，不会跨调用持有它。
          */
         byte[] read(long off, int len);
 
-        /** 覆写 [off, off+data.length) 区间。 */
+        /**
+         * 覆写 [off, off+data.length) 区间。
+         */
         void write(long off, byte[] data);
     }
 
-    /** 整文件已在内存时的存储实现（保持历史行为，供自检与小文件使用）。 */
+    /**
+     * 整文件已在内存时的存储实现（保持历史行为，供自检与小文件使用）。
+     */
     public static final class ByteArrayStore implements SampleStore {
         private final byte[] buf;
 
-        public ByteArrayStore(byte[] buf) { this.buf = buf; }
+        public ByteArrayStore(byte[] buf) {
+            this.buf = buf;
+        }
 
-        @Override public long length() { return buf.length; }
+        @Override
+        public long length() {
+            return buf.length;
+        }
 
         @Override
         public byte[] read(long off, int len) {
@@ -110,10 +130,14 @@ public final class Mp4 {
         }
     }
 
-    /** 基于 RandomAccessFile 的存储实现：堆内存占用与文件大小解耦。 */
+    /**
+     * 基于 RandomAccessFile 的存储实现：堆内存占用与文件大小解耦。
+     */
     public static final class RafStore implements SampleStore {
         private final java.io.RandomAccessFile raf;
-        /** 复用读缓冲，避免每个样本都new 一次数组。 */
+        /**
+         * 复用读缓冲，避免每个样本都new 一次数组。
+         */
         private final byte[] scratch;
 
         public RafStore(java.io.RandomAccessFile raf, int bufSize) {
@@ -121,7 +145,8 @@ public final class Mp4 {
             this.scratch = new byte[Math.max(4096, bufSize)];
         }
 
-        @Override public long length() {
+        @Override
+        public long length() {
             try {
                 return raf.length();
             } catch (java.io.IOException e) {
@@ -160,7 +185,9 @@ public final class Mp4 {
 
     // ==================== 盒结构 ====================
 
-    /** MP4 盒。 */
+    /**
+     * MP4 盒。
+     */
     public static final class Box {
         public final String type;
         public final long start;        // 盒起始绝对偏移
@@ -175,8 +202,13 @@ public final class Mp4 {
             this.size = size;
         }
 
-        public long end() { return start + size; }
-        public long payloadStart() { return start + headerSize; }
+        public long end() {
+            return start + size;
+        }
+
+        public long payloadStart() {
+            return start + headerSize;
+        }
 
         public Box child(String t) {
             for (Box c : children) if (c.type.equals(t)) return c;
@@ -190,7 +222,9 @@ public final class Mp4 {
         }
     }
 
-    /** 轨道信息。 */
+    /**
+     * 轨道信息。
+     */
     public static final class Track {
         public long trackId;
         public String handler;          // 'vide' | 'soun' | ...
@@ -205,7 +239,9 @@ public final class Mp4 {
         public String constantIv;
     }
 
-    /** 解析结果。 */
+    /**
+     * 解析结果。
+     */
     public static final class Analysis {
         public final List<Track> tracks = new ArrayList<>();
         public long timescale = 90000;
@@ -218,7 +254,9 @@ public final class Mp4 {
     // 这样同一套读取逻辑既能服务整文件视图（base=0），
     // 也能服务只载入 moov 段的窗口视图（base>0）。
 
-    private static int u8(ByteView v, long p) { return v.at(p); }
+    private static int u8(ByteView v, long p) {
+        return v.at(p);
+    }
 
     private static int u16(ByteView v, long p) {
         return ((v.at(p) & 0xFF) << 8) | (v.at(p + 1) & 0xFF);
@@ -226,9 +264,9 @@ public final class Mp4 {
 
     private static long u32(ByteView v, long p) {
         return ((long) (v.at(p) & 0xFF) << 24)
-             | ((long) (v.at(p + 1) & 0xFF) << 16)
-             | ((long) (v.at(p + 2) & 0xFF) << 8)
-             | (v.at(p + 3) & 0xFF);
+                | ((long) (v.at(p + 1) & 0xFF) << 16)
+                | ((long) (v.at(p + 2) & 0xFF) << 8)
+                | (v.at(p + 3) & 0xFF);
     }
 
     private static long u64(ByteView v, long p) {
@@ -237,7 +275,9 @@ public final class Mp4 {
         return r;
     }
 
-    /** latin1 字符串（等价 JS 的 toString('latin1')）。 */
+    /**
+     * latin1 字符串（等价 JS 的 toString('latin1')）。
+     */
     private static String latin1(ByteView v, long from, long to) {
         StringBuilder sb = new StringBuilder();
         long i0 = v.idx(from);
@@ -296,12 +336,16 @@ public final class Mp4 {
         return boxes;
     }
 
-    /** 整文件视图的parseBoxes（base = 0，等价于历史行为）。 */
+    /**
+     * 整文件视图的parseBoxes（base = 0，等价于历史行为）。
+     */
     public static List<Box> parseBoxes(byte[] buf, long offset, long end) {
         return parseBoxes(ByteView.whole(buf), offset, end);
     }
 
-    /** 递归收集指定类型的全部盒。 */
+    /**
+     * 递归收集指定类型的全部盒。
+     */
     public static List<Box> collect(Box box, String type) {
         List<Box> acc = new ArrayList<>();
         collectInto(box, type, acc);
@@ -315,7 +359,9 @@ public final class Mp4 {
         }
     }
 
-    /** 递归查找第一个指定类型的盒。 */
+    /**
+     * 递归查找第一个指定类型的盒。
+     */
     public static Box findBox(Box box, String type) {
         for (Box c : box.children) {
             if (c.type.equals(type)) return c;
@@ -327,7 +373,9 @@ public final class Mp4 {
 
     // ==================== 元信息 ====================
 
-    /** 解析 mvhd，取 timescale。 */
+    /**
+     * 解析 mvhd，取 timescale。
+     */
     private static long readTimescale(ByteView v, Box moov) {
         Box mvhd = moov.child("mvhd");
         if (mvhd == null) return 90000;
@@ -350,7 +398,9 @@ public final class Mp4 {
         return (double) ticks / scale;
     }
 
-    /** tenc 信息。 */
+    /**
+     * tenc 信息。
+     */
     private static final class Tenc {
         String kid;
         String constantIv;
@@ -358,7 +408,9 @@ public final class Mp4 {
         boolean isProtected;
     }
 
-    /** 解析 trak 的 tkhd，取 track_ID 与宽高。 */
+    /**
+     * 解析 trak 的 tkhd，取 track_ID 与宽高。
+     */
     private static Track readTrackHeader(ByteView v, Box trak) {
         Track t = new Track();
         Box tkhd = trak.child("tkhd");
@@ -377,7 +429,9 @@ public final class Mp4 {
         return t;
     }
 
-    /** 解析 mdia/hdlr，取处理类型（vide / soun）。 */
+    /**
+     * 解析 mdia/hdlr，取处理类型（vide / soun）。
+     */
     private static String readHandler(ByteView v, Box trak) {
         Box mdia = trak.child("mdia");
         Box hdlr = mdia == null ? null : mdia.child("hdlr");
@@ -475,7 +529,7 @@ public final class Mp4 {
         long p = tenc.payloadStart();
         int version = u8(v, p);
         int flags = ((v.at(p + 1) & 0xFF) << 16) | ((v.at(p + 2) & 0xFF) << 8)
-                  | (v.at(p + 3) & 0xFF);
+                | (v.at(p + 3) & 0xFF);
         long q;
         if (version == 0) {
             out.ivSize = u8(v, p + 4);
@@ -510,16 +564,16 @@ public final class Mp4 {
 
     /**
      * 解析 senc 盒，取每个样本的 IV。
-     *
+     * <p>
      * 重要：IV 长度并非总是 16 字节。本项目实测两种都存在：
-     *   - 16 字节：标准 CENC，per-sample IV 为完整 128 位；
-     *   - 8 字节：PIFF/简化形态，盒长度恰好等于 8 + count*IV_size。
+     * - 16 字节：标准 CENC，per-sample IV 为完整 128 位；
+     * - 8 字节：PIFF/简化形态，盒长度恰好等于 8 + count*IV_size。
      * 因此用「盒剩余长度 / 样本数」反推实际 IV 长度，并以 tenc 声明交叉校验。
      */
     private static String[] readSencIVs(ByteView v, Box senc, int tencIvSize) {
         long p = senc.payloadStart();
         int flags = ((v.at(p + 1) & 0xFF) << 16) | ((v.at(p + 2) & 0xFF) << 8)
-                  | (v.at(p + 3) & 0xFF);
+                | (v.at(p + 3) & 0xFF);
         int count = (int) u32(v, p + 4);
         boolean hasSubsample = (flags & 0x02) != 0;
 
@@ -594,14 +648,18 @@ public final class Mp4 {
         return out;
     }
 
-    /** 整文件已在内存时的分析入口（base = 0，等价于历史行为）。 */
+    /**
+     * 整文件已在内存时的分析入口（base = 0，等价于历史行为）。
+     */
     public static Analysis analyzeEncryptedTracks(byte[] buf) {
         return analyzeEncryptedTracks(ByteView.whole(buf));
     }
 
     // ==================== moov 定位（流式前置） ====================
 
-    /** moov 盒在文件中的位置。 */
+    /**
+     * moov 盒在文件中的位置。
+     */
     public static final class MoovSpan {
         public final long start;
         public final long size;
@@ -611,31 +669,39 @@ public final class Mp4 {
             this.size = size;
         }
 
-        public long end() { return start + size; }
+        public long end() {
+            return start + size;
+        }
     }
 
     /**
      * 只读顶层盒头，定位 moov 的 [start, size)。
-     *
+     * <p>
      * 顶层遍历每次只碰 8/16 字节盒头并按 {@code p += size} 跳跃，
      * 因此**无需把文件读进内存**即可找到 moov —— 即使 moov 在文件末尾
      * （非faststart 的常见形态）也只需顺序扫到文件尾。
-     *
+     * <p>
      * 严格复刻 parseBoxes 的两条特殊规则：size==1 读 64 位 largesize、
      * size==0 延伸到 EOF，否则会算错窗口边界。
      *
      * @param headAt 已知「至少有多少字节可读」的区间提供器（避免越界读）
      */
     public interface HeadReader {
-        /** 读取 [off, off+len) 的盒头字节；越界返回 null 表示读不到。 */
+        /**
+         * 读取 [off, off+len) 的盒头字节；越界返回 null 表示读不到。
+         */
         byte[] head(long off, int len);
     }
 
-    /** 基于文件的盒头读取器。 */
+    /**
+     * 基于文件的盒头读取器。
+     */
     public static final class FileHeadReader implements HeadReader {
         private final java.io.RandomAccessFile raf;
 
-        public FileHeadReader(java.io.RandomAccessFile raf) { this.raf = raf; }
+        public FileHeadReader(java.io.RandomAccessFile raf) {
+            this.raf = raf;
+        }
 
         @Override
         public byte[] head(long off, int len) {
@@ -653,7 +719,7 @@ public final class Mp4 {
 
     private static int hU32(byte[] h, int p) {
         return ((h[p] & 0xFF) << 24) | ((h[p + 1] & 0xFF) << 16)
-             | ((h[p + 2] & 0xFF) << 8) | (h[p + 3] & 0xFF);
+                | ((h[p + 2] & 0xFF) << 8) | (h[p + 3] & 0xFF);
     }
 
     private static long hU64(byte[] h, int p) {
@@ -662,7 +728,9 @@ public final class Mp4 {
         return v;
     }
 
-    /** 扫描顶层盒，定位 moov。找不到返回 null。 */
+    /**
+     * 扫描顶层盒，定位 moov。找不到返回 null。
+     */
     public static MoovSpan findMoov(HeadReader hr, long fileLen) {
         long p = 0;
         while (p + 8 <= fileLen) {
@@ -692,7 +760,7 @@ public final class Mp4 {
 
     /**
      * 逐样本 IV（senc/PIFF 常为 8 字节）直接作为 CTR 计数器的高 64 位，低 64 位补 0。
-     *
+     * <p>
      * 本项目实测：senc 里的 IV 是「逐样本递增」的 8 字节序列，
      * 即 iv[i] = base_iv + i。因此「取 iv[i] 当高 64 位」与「base_iv 加 i 后左移」
      * 完全等价，但前者能天然兼容 16 字节 IV 的标准 CENC。
@@ -712,7 +780,7 @@ public final class Mp4 {
 
     /**
      * 构造 AES-128-CTR 的初始计数器：counter = (baseIvHi64 + index) << 64。
-     *
+     * <p>
      * 语义等价于原BigInteger 实现（(hi+index).shiftLeft(64).and(2^128-1)），
      * 但 long 的自然溢出恰好就是 mod 2^64 —— 正是掩码后保留的低 64 位，
      * 因此直接用 long 加法即可，无需大数分配。
@@ -736,7 +804,9 @@ public final class Mp4 {
         return out;
     }
 
-    /** 取第 i 个样本的 CTR 计数器：优先用逐样本 IV，缺失时回退 base_iv + i。 */
+    /**
+     * 取第 i 个样本的 CTR 计数器：优先用逐样本 IV，缺失时回退 base_iv + i。
+     */
     public static byte[] counterFor(Track track, String baseIvHex, int i) {
         if (track.ivs != null && i >= 0 && i < track.ivs.length && track.ivs[i] != null) {
             return ivToCounter(track.ivs[i]);
@@ -746,11 +816,17 @@ public final class Mp4 {
 
     // ==================== 解密 ====================
 
-    /** 解密结果。 */
+    /**
+     * 解密结果。
+     */
     public static final class DecryptResult {
         public final int decrypted;
         public final int total;
-        DecryptResult(int d, int t) { decrypted = d; total = t; }
+
+        DecryptResult(int d, int t) {
+            decrypted = d;
+            total = t;
+        }
     }
 
     /**
@@ -765,12 +841,12 @@ public final class Mp4 {
 
     /**
      * 就地解密单轨的全部样本（AES-128-CTR），样本数据经 {@link SampleStore} 随机读写。
-     *
+     * <p>
      * 逐样本处理：每次只把「一个样本」放进内存，因此峰值堆内存与文件总大小无关。
      * 单样本一般几十 KB，即使1080p 整集也只在几十 KB 量级波动。
      */
     public static DecryptResult decryptTrack(SampleStore store, Track track, String keyHex,
-                String baseIvHex) {
+                                             String baseIvHex) {
         byte[] key = Crypto.unhex(keyHex);
         if (key.length != 16) throw new IllegalArgumentException("content key 长度非法");
         boolean hasIvs = track.ivs != null && track.ivs.length > 0;
@@ -822,7 +898,7 @@ public final class Mp4 {
     /**
      * AVCC 自证：4 字节大端长度前缀链必须自洽地走完整个样本，且每个 NAL 类型合法。
      * 也接受 Annex-B 起始码（00 00 00 01/ 00 00 01）。
-     *
+     * <p>
      * 关键点：一个视频样本通常含多个 NAL（SPS/PPS/SEI/IDR），
      * 所以必须遍历整条长度链，只看首个 NAL 会误判。
      */
@@ -877,7 +953,7 @@ public final class Mp4 {
 
     /**
      * 用候选 base_iv 试解一个视频轨，返回能通过 AVCC 自证的 base_iv；失败返回 null。
-     *
+     * <p>
      * 只读不写：因此可在「moov 已解析、样本尚未解密」的任意阶段安全调用。
      */
     public static String verifyVideoIv(SampleStore store, Track track, String keyHex,
@@ -932,7 +1008,9 @@ public final class Mp4 {
     private static final Set<String> AUDIO_ENTRY = new HashSet<>(java.util.Arrays.asList(
             "enca", "mp4a", "ac-3", "ec-3", "Opus", "fLaC", "samr", "sawb"));
 
-    /** 样本条目固定头长度；未知类型返回 -1（调用方应放弃剥离）。 */
+    /**
+     * 样本条目固定头长度；未知类型返回 -1（调用方应放弃剥离）。
+     */
     private static int entryFixedHeader(String type) {
         if (VISUAL_ENTRY.contains(type)) return 78;
         if (AUDIO_ENTRY.contains(type)) return 28;
@@ -1043,7 +1121,10 @@ public final class Mp4 {
             List<Box> top = parseBoxes(ByteView.whole(head), 0, parseEnd);
             Box moov = null;
             for (Box b : top) {
-                if (b.type.equals("moov")) { moov = b; break; }
+                if (b.type.equals("moov")) {
+                    moov = b;
+                    break;
+                }
             }
             if (moov == null) return false;
             if (top.get(top.size() - 1).end() != parseEnd) return false; // 盒链不收尾
@@ -1109,7 +1190,10 @@ public final class Mp4 {
             if (u32b(vhead, (int) outMdatStart) != outLen - outMdatStart) return false;
             Box moov2 = null;
             for (Box b : chk) {
-                if (b.type.equals("moov")) { moov2 = b; break; }
+                if (b.type.equals("moov")) {
+                    moov2 = b;
+                    break;
+                }
             }
             if (moov2 == null) return false;
             for (Box trak : moov2.children) {
@@ -1143,7 +1227,7 @@ public final class Mp4 {
     /**
      * 递归剥离加密信令，返回从 box 子树中移除的字节总数；
      * 沿途就地修补各层盒的 32 位尺寸字段（head 下标即文件绝对偏移）。
-     *
+     * <p>
      * 只删三类盒：stbl 直属的 senc/saio/saiz、stsd 条目内的 sinf、
      * moov 直属的 pssh。遇到 64 位尺寸盒或未知样本条目类型即抛错
      * （上层捕获后放弃剥离）——修补逻辑只覆盖 32 位尺寸这一种形态。
@@ -1222,7 +1306,9 @@ public final class Mp4 {
         System.arraycopy(tb, 0, head, (int) entry.start + 4, 4);
     }
 
-    /** 推断样本条目的原始（非加密）类型；判不出返回 null。 */
+    /**
+     * 推断样本条目的原始（非加密）类型；判不出返回 null。
+     */
     private static String plainEntryType(byte[] head, Box entry, Box sinf) {
         // 1. sinf 内 frma 的 data_format：加密前的原始条目类型（权威）
         List<Box> inner = parseBoxes(ByteView.whole(head), sinf.start + 8, sinf.end());
@@ -1238,23 +1324,32 @@ public final class Mp4 {
                 entry.start + 8 + entryFixedHeader(entry.type), entry.end());
         for (Box b : kids) {
             switch (b.type) {
-                case "hvcC": return "hvc1";
-                case "avcC": return "avc1";
-                case "av1C": return "av01";
-                case "esds": return "mp4a";
-                default: break;
+                case "hvcC":
+                    return "hvc1";
+                case "avcC":
+                    return "avc1";
+                case "av1C":
+                    return "av01";
+                case "esds":
+                    return "mp4a";
+                default:
+                    break;
             }
         }
         return null;
     }
 
-    /** 是否为普通（非加密）样本条目类型。 */
+    /**
+     * 是否为普通（非加密）样本条目类型。
+     */
     private static boolean isPlainEntryType(String t) {
         return !t.equals("encv") && !t.equals("enca")
                 && (VISUAL_ENTRY.contains(t) || AUDIO_ENTRY.contains(t));
     }
 
-    /** 就地修补盒的 32 位尺寸字段；64 位盒直接抛错（放弃剥离）。 */
+    /**
+     * 就地修补盒的 32 位尺寸字段；64 位盒直接抛错（放弃剥离）。
+     */
     private static void patchBoxSize(byte[] head, Box box, long newSize) {
         if (box.headerSize != 8) {
             throw new IllegalStateException("64 位盒尺寸，放弃剥离: " + box.type);
@@ -1293,7 +1388,9 @@ public final class Mp4 {
         }
     }
 
-    /** 从 is 拷贝恰好 len 字节到 os（短读/短写都补齐，源不足则抛错）。 */
+    /**
+     * 从 is 拷贝恰好 len 字节到 os（短读/短写都补齐，源不足则抛错）。
+     */
     private static void copyStream(InputStream is, OutputStream os, long len)
             throws IOException {
         byte[] buf = new byte[65536];
@@ -1309,7 +1406,7 @@ public final class Mp4 {
 
     private static long u32b(byte[] b, int p) {
         return ((long) (b[p] & 0xFF) << 24) | ((long) (b[p + 1] & 0xFF) << 16)
-             | ((long) (b[p + 2] & 0xFF) << 8) | (b[p + 3] & 0xFF);
+                | ((long) (b[p + 2] & 0xFF) << 8) | (b[p + 3] & 0xFF);
     }
 
     private static long u64b(byte[] b, int p) {

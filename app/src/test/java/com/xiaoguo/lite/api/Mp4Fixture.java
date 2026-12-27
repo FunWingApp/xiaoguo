@@ -6,41 +6,42 @@ import java.io.ByteArrayOutputStream;
 
 /**
  * 自检用 MP4 夹具：构造一个最小但结构完整的 CENC 加密 mp4。
- *
+ * <p>
  * 目的：让 --selftest 能在无网络、无外部样本的情况下验证
  * Mp4.analyzeEncryptedTracks 的盒解析、样本表展开与 IV 提取是否正确。
- *
+ * <p>
  * 结构：
- *   ftyp
- *   moov
- *     mvhd
- *     trak
- *       tkhd
- *       mdia
- *         hdlr (vide)
- *         minf
- *           stbl
- *             stsd (avc1 / encv 占位)
- *             stts / stsc / stsz / stco
- *             senc  (2 个样本，各 8 字节 IV)
- *             sinf
- *               schm (cenc)
- *               schi
- *                 tenc (default_KID 16B)
- *   mdat（真实密文：由固定 content key 加密合法 AVCC 明文而来）
- *
+ * ftyp
+ * moov
+ * mvhd
+ * trak
+ * tkhd
+ * mdia
+ * hdlr (vide)
+ * minf
+ * stbl
+ * stsd (avc1 / encv 占位)
+ * stts / stsc / stsz / stco
+ * senc  (2 个样本，各 8 字节 IV)
+ * sinf
+ * schm (cenc)
+ * schi
+ * tenc (default_KID 16B)
+ * mdat（真实密文：由固定 content key 加密合法 AVCC 明文而来）
+ * <p>
  * 自检价值：解密后能拿明文比对，且明文是合法 AVCC 长度前缀链，
  * 可通过 Mp4.avccSelfOk 自证 —— 这正是真实链路的判定方式。
  */
 final class Mp4Fixture {
 
-    private Mp4Fixture() {}
+    private Mp4Fixture() {
+    }
 
     private static final byte[] KID = {
-        (byte) 0x11, (byte) 0x22, (byte) 0x33, (byte) 0x44,
-        (byte) 0x55, (byte) 0x66, (byte) 0x77, (byte) 0x88,
-        (byte) 0x99, (byte) 0xAA, (byte) 0xBB, (byte) 0xCC,
-        (byte) 0xDD, (byte) 0xEE, (byte) 0xFF, 0x00,
+            (byte) 0x11, (byte) 0x22, (byte) 0x33, (byte) 0x44,
+            (byte) 0x55, (byte) 0x66, (byte) 0x77, (byte) 0x88,
+            (byte) 0x99, (byte) 0xAA, (byte) 0xBB, (byte) 0xCC,
+            (byte) 0xDD, (byte) 0xEE, (byte) 0xFF, 0x00,
     };
 
     /**
@@ -48,21 +49,25 @@ final class Mp4Fixture {
      * 与真实链路无关，仅供自检闭环。
      */
     private static final byte[] CONTENT_KEY = {
-        (byte) 0xA1, (byte) 0xB2, (byte) 0xC3, (byte) 0xD4,
-        (byte) 0xE5, (byte) 0xF6, (byte) 0x07, (byte) 0x18,
-        (byte) 0x29, (byte) 0x3A, (byte) 0x4B, (byte) 0x5C,
-        (byte) 0x6D, (byte) 0x7E, (byte) 0x8F, (byte) 0x90,
+            (byte) 0xA1, (byte) 0xB2, (byte) 0xC3, (byte) 0xD4,
+            (byte) 0xE5, (byte) 0xF6, (byte) 0x07, (byte) 0x18,
+            (byte) 0x29, (byte) 0x3A, (byte) 0x4B, (byte) 0x5C,
+            (byte) 0x6D, (byte) 0x7E, (byte) 0x8F, (byte) 0x90,
     };
 
-    /** 每个样本的逐样本 IV（16 字节标准 CENC 形态）。 */
+    /**
+     * 每个样本的逐样本 IV（16 字节标准 CENC 形态）。
+     */
     private static final byte[][] IVS = {
-        {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01,
-         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
-        {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02,
-         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
+            {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01,
+                    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
+            {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02,
+                    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
     };
 
-    /** 构造明文样本：合法 AVCC 长度前缀链，解密后应通过 avccSelfOk 自证。 */
+    /**
+     * 构造明文样本：合法 AVCC 长度前缀链，解密后应通过 avccSelfOk 自证。
+     */
     private static byte[][] buildPlainSamples() {
         byte[][] plains = new byte[SAMPLE_COUNT][];
         // 样本 0：SPS + IDR 两个 NAL
@@ -77,7 +82,9 @@ final class Mp4Fixture {
         return plains;
     }
 
-    /** 用content key +逐样本 IV 加密明文样本，得到 mdat 负载。 */
+    /**
+     * 用content key +逐样本 IV 加密明文样本，得到 mdat 负载。
+     */
     private static byte[] buildCipherPayload() {
         byte[][] plains = buildPlainSamples();
         ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -88,56 +95,64 @@ final class Mp4Fixture {
         return out.toByteArray();
     }
 
-    /** 自检用的 content key（hex）。 */
+    /**
+     * 自检用的 content key（hex）。
+     */
     static String fixtureKeyHex() {
         return Crypto.hex(CONTENT_KEY);
     }
 
-    /** 自检用的明文样本，供解密还原比对。 */
+    /**
+     * 自检用的明文样本，供解密还原比对。
+     */
     static byte[][] plainSamples() {
         return buildPlainSamples();
     }
 
-    /** 构造样本数据：2 个样本。 */
+    /**
+     * 构造样本数据：2 个样本。
+     */
     private static final int SAMPLE_COUNT = 2;
 
     /**
      * 构造 moov 位于**文件末尾**的加密 mp4（非 faststart 形态）。
-     *
+     * <p>
      * 为什么需要：真实短剧源流并非都是 faststart，moov 常在尾部。
      * 流式解密方案必须能在不读全文的前提下定位尾部 moov
      * （Mp4.findMoov 只读盒头并按 p += size 跳跃），
      * 而早期夹具只有 moov 在头部的形态，无法覆盖该分支。
-     *
+     * <p>
      * 结构：ftyp / mdat（密文）/ moov（索引，含回填的 stco 绝对偏移）
      */
     static byte[] buildTailMoovEncryptedMp4() {
         try {
             byte[] plain = buildMinimalEncryptedMp4();
-        // 从头部形态里取出 moov 段（找到 'moov' 后回退 4 字节即为盒头）
-        int moovPos = indexOf(plain, "moov".getBytes("ISO-8859-1"));
-        if (moovPos < 4) throw new IllegalStateException("夹具异常：未找到 moov");
-        int moovStart = moovPos - 4;
-        int moovSize = (int) u32At(plain, moovStart);
-        byte[] moov = java.util.Arrays.copyOfRange(plain, moovStart, moovStart + moovSize);
-        byte[] ftyp = java.util.Arrays.copyOfRange(plain, 0, moovStart);
-        // mdat：从头部形态里切出来（含盒头）
-        byte[] mdat = sliceMdat(plain);
+            // 从头部形态里取出 moov 段（找到 'moov' 后回退 4 字节即为盒头）
+            int moovPos = indexOf(plain, "moov".getBytes("ISO-8859-1"));
+            if (moovPos < 4) throw new IllegalStateException("夹具异常：未找到 moov");
+            int moovStart = moovPos - 4;
+            int moovSize = (int) u32At(plain, moovStart);
+            byte[] moov = java.util.Arrays.copyOfRange(plain, moovStart, moovStart + moovSize);
+            byte[] ftyp = java.util.Arrays.copyOfRange(plain, 0, moovStart);
+            // mdat：从头部形态里切出来（含盒头）
+            byte[] mdat = sliceMdat(plain);
 
-        // 组装：ftyp + mdat + moov，并在moov 内部回填 chunk 偏移
-        int mdatPayloadStart = ftyp.length + 8;
-        ByteArrayOutputStream bos = new ByteArrayOutputStream();
-        bos.write(ftyp, 0, ftyp.length);
-        bos.write(mdat, 0, mdat.length);
-        byte[] moovFixed = patchStco(moov, mdatPayloadStart);
-        bos.write(moovFixed, 0, moovFixed.length);
-        return bos.toByteArray();
+            // 组装：ftyp + mdat + moov，并在moov 内部回填 chunk 偏移
+            int mdatPayloadStart = ftyp.length + 8;
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            bos.write(ftyp, 0, ftyp.length);
+            bos.write(mdat, 0, mdat.length);
+            byte[] moovFixed = patchStco(moov, mdatPayloadStart);
+            bos.write(moovFixed, 0, moovFixed.length);
+            return bos.toByteArray();
         } catch (Exception e) {
             throw new RuntimeException("构造尾部 moov 夹具失败", e);
         }
     }
 
-    /** 取出头部形态夹具里的 mdat 盒。 */
+    /**
+     * 取出头部形态夹具里的 mdat 盒。
+     */
     private static byte[] sliceMdat(byte[] all) throws Exception {
         int p = indexOf(all, "mdat".getBytes("ISO-8859-1"));
         if (p < 4) throw new IllegalStateException("夹具异常：未找到 mdat");
@@ -146,7 +161,9 @@ final class Mp4Fixture {
         return java.util.Arrays.copyOfRange(all, start, start + size);
     }
 
-    /** 把 moov 内 stco 的 chunk 偏移改为 chunkOffset，保持 stco 盒长度不变。 */
+    /**
+     * 把 moov 内 stco 的 chunk 偏移改为 chunkOffset，保持 stco 盒长度不变。
+     */
     private static byte[] patchStco(byte[] moov, int chunkOffset) throws Exception {
         int p = indexOf(moov, "stco".getBytes("ISO-8859-1"));
         if (p < 0) throw new IllegalStateException("夹具异常：moov 内未找到 stco");
@@ -168,7 +185,7 @@ final class Mp4Fixture {
 
     private static long u32At(byte[] b, int p) {
         return ((long) (b[p] & 0xFF) << 24) | ((long) (b[p + 1] & 0xFF) << 16)
-             | ((long) (b[p + 2] & 0xFF) << 8) | (b[p + 3] & 0xFF);
+                | ((long) (b[p + 2] & 0xFF) << 8) | (b[p + 3] & 0xFF);
     }
 
     static byte[] buildMinimalEncryptedMp4() {
@@ -307,12 +324,14 @@ final class Mp4Fixture {
         }
     }
 
-    /** 递归替换 stco 内容并重建（处理长度变化）。 */
+    /**
+     * 递归替换 stco 内容并重建（处理长度变化）。
+     */
     private static byte[] rebuild(byte[] all, int mdatStart) throws Exception {
         int stcoPos = indexOf(all, "stco".getBytes("ISO-8859-1"));
         int boxStart = stcoPos - 4;
         int oldSize = ((all[boxStart] & 0xFF) << 24) | ((all[boxStart + 1] & 0xFF) << 16)
-                     | ((all[boxStart + 2] & 0xFF) << 8) | (all[boxStart + 3] & 0xFF);
+                | ((all[boxStart + 2] & 0xFF) << 8) | (all[boxStart + 3] & 0xFF);
         int chunkOffset = mdatStart + 8;
         byte[] stco = box("stco", concat(
                 new byte[]{0, 0, 0, 0}, u32(1), u32(chunkOffset)));
@@ -336,7 +355,9 @@ final class Mp4Fixture {
 
     // ==================== 基础工具 ====================
 
-    /** 构造标准盒（32 位长度 + type + payload）。 */
+    /**
+     * 构造标准盒（32 位长度 + type + payload）。
+     */
     private static byte[] box(String type, byte[] payload) throws Exception {
         byte[] t = type.getBytes("ISO-8859-1");
         int size = 8 + payload.length;
@@ -345,7 +366,7 @@ final class Mp4Fixture {
 
     private static byte[] u32(int v) {
         return new byte[]{
-            (byte) (v >>> 24), (byte) (v >>> 16), (byte) (v >>> 8), (byte) v};
+                (byte) (v >>> 24), (byte) (v >>> 16), (byte) (v >>> 8), (byte) v};
     }
 
     private static byte[] u16(int v) {

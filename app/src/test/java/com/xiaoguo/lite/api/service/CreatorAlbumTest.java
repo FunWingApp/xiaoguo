@@ -14,7 +14,8 @@ import java.io.File;
 import java.util.Map;
 
 public class CreatorAlbumTest {
-    @BeforeClass public static void initialize() {
+    @BeforeClass
+    public static void initialize() {
         Config.initialize("{\"upstream\":{\"api_host\":\"example.invalid\"}}",
                 new File(System.getProperty("java.io.tmpdir"), "hongguo-album-test").getAbsolutePath(),
                 "1234567890123456");
@@ -34,7 +35,8 @@ public class CreatorAlbumTest {
               ]}}}
             """;
 
-    @Test public void searchUsesAlbumMetadataAndIgnoresThePreview() {
+    @Test
+    public void searchUsesAlbumMetadataAndIgnoresThePreview() {
         Map<String, Object> card = Client.parseSearchCell(Json.parseObject(SEARCH));
         assertEquals("800", card.get("series_id"));
         assertEquals("合集", card.get("title"));
@@ -45,7 +47,8 @@ public class CreatorAlbumTest {
         assertNull(Client.parseSearchCell(Json.parseObject(SEARCH.replace("\"album_id_str\":\"800\"", "\"album_id_str\":\"801\""))));
     }
 
-    @Test public void completeCatalogueUsesOrderedChildVideoIds() {
+    @Test
+    public void completeCatalogueUsesOrderedChildVideoIds() {
         Map<String, Object> detail = Client.parseAlbumResponse("800", Json.parseObject(DETAIL));
         assertEquals(1003, Json.optObj(detail.get("meta")).get("content_type"));
         var episodes = Json.optArr(detail.get("episodes"));
@@ -56,7 +59,8 @@ public class CreatorAlbumTest {
         assertEquals("9002", Json.optObj(episodes.get(1)).get("vid"));
     }
 
-    @Test public void ordinaryRowsCannotOptIntoAlbumPlayback() {
+    @Test
+    public void ordinaryRowsCannotOptIntoAlbumPlayback() {
         var ordinary = Client.parseEpisodeDetail("800", Json.parseObject("""
                 {"content_type":1001,"video_list":[{"vid":"77","vid_index":1,"content_type":1001}]}
                 """));
@@ -64,9 +68,10 @@ public class CreatorAlbumTest {
         assertFalse(Json.optObj(Json.optArr(ordinary.get("episodes")).get(0)).containsKey("content_type"));
     }
 
-    @Test public void incompleteInconsistentOrRestrictedAlbumsAreNeverAccepted() {
+    @Test
+    public void incompleteInconsistentOrRestrictedAlbumsAreNeverAccepted() {
         assertNull(CreatorAlbum.videoData("801", Json.parseObject(DETAIL)));
-        for (String invalid : new String[] {
+        for (String invalid : new String[]{
                 DETAIL.replace("\"episode_cnt\":2", "\"episode_cnt\":3"),
                 DETAIL.replace("\"data\":{", "\"data\":{\"has_more\":true,"),
                 DETAIL.replace("1001", "1003"),

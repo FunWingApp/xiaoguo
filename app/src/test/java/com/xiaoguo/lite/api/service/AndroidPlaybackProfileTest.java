@@ -26,10 +26,16 @@ import javax.crypto.Cipher;
 import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
-/** Offline cross-route contract; no real identity or upstream connection. */
+/**
+ * Offline cross-route contract; no real identity or upstream connection.
+ */
 public class AndroidPlaybackProfileTest {
     private final PlaybackDevice.Identity identity = new PlaybackDevice.Identity("123456789", "987654321", "synthetic", "", "test-egdi");
-    @After public void reset() { PlaybackDevice.resetForTest(null); }
+
+    @After
+    public void reset() {
+        PlaybackDevice.resetForTest(null);
+    }
 
     private void assertProfile(String url, String ua) {
         assertProfile(url, ua, identity, AndroidPlaybackProfile.DEFAULT_HARDWARE);
@@ -47,7 +53,8 @@ public class AndroidPlaybackProfileTest {
         assertTrue(query.contains("iid=" + registered.iid));
     }
 
-    @Test public void allOfficialPlaybackRoutesShareRegistrationProfile() throws Exception {
+    @Test
+    public void allOfficialPlaybackRoutesShareRegistrationProfile() throws Exception {
         long now = 1800000000000L;
         Map<String, Object> header = Json.optObj(PlaybackDevice.payload(now, identity.cdid).get("header"));
         assertEquals("PGT-AN10", header.get("device_model"));
@@ -72,12 +79,18 @@ public class AndroidPlaybackProfileTest {
         assertProfile(AppSource.singleUrl(identity, now), AppSource.PLAYBACK_UA);
     }
 
-    @Test public void activationUsesTheSameVersionChannelAndUserAgent() {
+    @Test
+    public void activationUsesTheSameVersionChannelAndUserAgent() {
         final String[] captured = new String[2];
         PlaybackDevice.resetForTest(new PlaybackDevice.Transport() {
-            public PlaybackDevice.Reply post(String u, Map<String, String> h, byte[] b) { throw new AssertionError("unexpected POST"); }
+            public PlaybackDevice.Reply post(String u, Map<String, String> h, byte[] b) {
+                throw new AssertionError("unexpected POST");
+            }
+
             public PlaybackDevice.Reply get(String u, Map<String, String> h) {
-                captured[0] = u; captured[1] = h.get("User-Agent"); return new PlaybackDevice.Reply(200, "{}");
+                captured[0] = u;
+                captured[1] = h.get("User-Agent");
+                return new PlaybackDevice.Reply(200, "{}");
             }
         });
         PlaybackDevice.activate(identity);
@@ -87,10 +100,12 @@ public class AndroidPlaybackProfileTest {
         }
     }
 
-    @Test public void reportedRegistrationActivationAndNativeRouteBuildersUseOneHardwareProfile() throws Exception {
+    @Test
+    public void reportedRegistrationActivationAndNativeRouteBuildersUseOneHardwareProfile() throws Exception {
         AndroidPlaybackProfile.Hardware hardware = new AndroidPlaybackProfile.Hardware("PCGM00", "OPPO", "OPPO");
         PlaybackDevice.resetForTest(new PlaybackDevice.Transport() {
-            @Override public PlaybackDevice.Reply post(String url, Map<String, String> headers, byte[] body) {
+            @Override
+            public PlaybackDevice.Reply post(String url, Map<String, String> headers, byte[] body) {
                 assertEquals(hardware.userAgent(), headers.get("User-Agent"));
                 Map<String, Object> fields = registrationHeader(body);
                 assertEquals(hardware.model, fields.get("device_model"));
@@ -102,7 +117,8 @@ public class AndroidPlaybackProfileTest {
                         "{\"device_id\":\"123456789\",\"install_id\":\"987654321\",\"klink_egdi\":\"fixture\"}");
             }
 
-            @Override public PlaybackDevice.Reply get(String url, Map<String, String> headers) throws IOException {
+            @Override
+            public PlaybackDevice.Reply get(String url, Map<String, String> headers) throws IOException {
                 assertEquals(hardware.userAgent(), headers.get("User-Agent"));
                 assertTrue(url.contains("device_id=123456789&iid=987654321"));
                 return new PlaybackDevice.Reply(200, "{}");
@@ -151,11 +167,15 @@ public class AndroidPlaybackProfileTest {
         }
     }
 
-    @Test public void signedRecommendationIgnoresOldAccountHardwareDefaults() {
+    @Test
+    public void signedRecommendationIgnoresOldAccountHardwareDefaults() {
         Map<String, String> params = new java.util.LinkedHashMap<>();
-        params.put("device_type", "25053RT47C"); params.put("device_brand", "Redmi");
-        params.put("os_version", "16"); params.put("version_code", "73532");
-        params.put("channel", "update_64"); params.put("device_id", "999");
+        params.put("device_type", "25053RT47C");
+        params.put("device_brand", "Redmi");
+        params.put("os_version", "16");
+        params.put("version_code", "73532");
+        params.put("channel", "update_64");
+        params.put("device_id", "999");
         params.put("offset", "18");
         AppSource.SignedPlayback request = AppSource.signRecommendation("https://example.invalid/feed", identity,
                 params, "", 1800000000000L);
@@ -163,8 +183,10 @@ public class AndroidPlaybackProfileTest {
         assertTrue(request.url.contains("offset=18"));
     }
 
-    @Test public void profileMapCannotBePollutedByRequestSpecificChanges() {
-        Map<String, String> first = AndroidPlaybackProfile.query(); first.put("device_type", "wrong");
+    @Test
+    public void profileMapCannotBePollutedByRequestSpecificChanges() {
+        Map<String, String> first = AndroidPlaybackProfile.query();
+        first.put("device_type", "wrong");
         assertEquals("PGT-AN10", AndroidPlaybackProfile.query().get("device_type"));
     }
 }

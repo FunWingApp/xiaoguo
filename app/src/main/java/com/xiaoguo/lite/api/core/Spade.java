@@ -5,22 +5,25 @@ import com.xiaoguo.lite.api.util.Log;
 
 /**
  * spade_a -> content key 纯离线解包。
- *
+ * <p>
  * 移植自 server/src/spade.js（逆向自 libttmplayer.so FUN_001c4550，ver1 路径）。
  * 算法为纯字节变换：XOR + POPCOUNT + 位置相关，不含 KEK、不含 AES。
- *
+ * <p>
  * 链路：video_model.encryptInfo.spadeA(base64)
- *      -> base64 解码 -> unwrapV1 -> content key（16 字节，32 位十六进制）
- *      -> 配合密文 senc逐样本 IV -> AES-128-CTR 解密。
- *
+ * -> base64 解码 -> unwrapV1 -> content key（16 字节，32 位十六进制）
+ * -> 配合密文 senc逐样本 IV -> AES-128-CTR 解密。
+ * <p>
  * 注：ver2（spade type 为 "app_v2" / "web_v2"）走 libttmplayer FUN_00271a50
- *     （base64 + MD5(KEK) + AES-GCM-256），当前红果视频未见使用，此处不实现。
+ * （base64 + MD5(KEK) + AES-GCM-256），当前红果视频未见使用，此处不实现。
  */
 public final class Spade {
 
-    private Spade() {}
+    private Spade() {
+    }
 
-    /** 等价于 C 的 strncmp，遇到任一 NUL 终止符即视为相等（对齐原实现 _strncmp0）。 */
+    /**
+     * 等价于 C 的 strncmp，遇到任一 NUL 终止符即视为相等（对齐原实现 _strncmp0）。
+     */
     private static boolean strncmp0(byte[] a, byte[] b, int n) {
         for (int k = 0; k < n; k++) {
             int ca = k < a.length ? (a[k] & 0xFF) : 0;
@@ -114,7 +117,9 @@ public final class Spade {
         return sb.toString();
     }
 
-    /** 判断解出的 key 是否为合法的 32 位十六进制字符串。 */
+    /**
+     * 判断解出的 key 是否为合法的 32 位十六进制字符串。
+     */
     public static boolean isValidKey(String key) {
         if (key == null || key.length() != 32) return false;
         for (int i = 0; i < 32; i++) {
@@ -125,7 +130,9 @@ public final class Spade {
         return true;
     }
 
-    /** 解包结果。 */
+    /**
+     * 解包结果。
+     */
     public static final class Result {
         public final String key;
         public final int flag;
@@ -160,21 +167,25 @@ public final class Spade {
 
     // ==================== 自检 ====================
 
-    /** 5 组运行时真值（libttmplayer FUN_001c4550 hook 抓取）。 */
+    /**
+     * 5 组运行时真值（libttmplayer FUN_001c4550 hook 抓取）。
+     */
     private static final String[][] TRUTH = {
-        {"93bc1df253ba1bf7618b19c448b806f64d810afc45b715fe5eb925f26cbf12f541ba098282",
-         "287216bfa89e662a0f748120c305e199"},
-        {"a1bc2ff164b91df04dbf00f17dba00f47cbb35c27b922aec67a628eb52972fdc7ea036a7a7",
-         "d742b28967e4e6c92b699f4375add27f"},
-        {"9cbc12fb588721cd69b739f977b70be7429c08e074990ec847843dcc738638cf76b33ebcbc",
-         "113fb30d9767d80e3edbb905b052204f"},
-        {"a3bc2df760ba2bc27b8b34c04a8907f557be19f249be35c748ba03f64fbc1ff161ba29a2a2",
-         "b5674a8384f25d757585dadf343274d5"},
-        {"9cbc12f45aba11f76fb814f444bd15f459b225cb5e8c15dd459a0fd170ac0ad358aa108b8b",
-         "121846f9d5829130ebc0397023feaf8c"},
+            {"93bc1df253ba1bf7618b19c448b806f64d810afc45b715fe5eb925f26cbf12f541ba098282",
+                    "287216bfa89e662a0f748120c305e199"},
+            {"a1bc2ff164b91df04dbf00f17dba00f47cbb35c27b922aec67a628eb52972fdc7ea036a7a7",
+                    "d742b28967e4e6c92b699f4375add27f"},
+            {"9cbc12fb588721cd69b739f977b70be7429c08e074990ec847843dcc738638cf76b33ebcbc",
+                    "113fb30d9767d80e3edbb905b052204f"},
+            {"a3bc2df760ba2bc27b8b34c04a8907f557be19f249be35c748ba03f64fbc1ff161ba29a2a2",
+                    "b5674a8384f25d757585dadf343274d5"},
+            {"9cbc12f45aba11f76fb814f444bd15f459b225cb5e8c15dd459a0fd170ac0ad358aa108b8b",
+                    "121846f9d5829130ebc0397023feaf8c"},
     };
 
-    /** 自检：用 5 组真值验证解包算法。 */
+    /**
+     * 自检：用 5 组真值验证解包算法。
+     */
     public static boolean selfTest() {
         int ok = 0;
         for (String[] row : TRUTH) {

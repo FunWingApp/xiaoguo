@@ -23,7 +23,11 @@ internal fun ByteArray.hex() = joinToString("") { "%02x".format(it.u()) }
 internal fun decode64(s: String): ByteArray {
     val normalized = buildString(s.length) {
         for (c in s) {
-            if (!c.isWhitespace()) append(when (c) { '-' -> '+'; '_' -> '/'; else -> c })
+            if (!c.isWhitespace()) append(
+                when (c) {
+                    '-' -> '+'; '_' -> '/'; else -> c
+                }
+            )
         }
     }
     require(normalized.length % 4 != 1) { "Invalid Base64 length" }
@@ -76,9 +80,9 @@ internal fun sm3(value: ByteArray): ByteArray {
         for (j in 0..15) {
             val o = block + j * 4
             w[j] = ((padded[o].toInt() and 0xff) shl 24) or
-                ((padded[o + 1].toInt() and 0xff) shl 16) or
-                ((padded[o + 2].toInt() and 0xff) shl 8) or
-                (padded[o + 3].toInt() and 0xff)
+                    ((padded[o + 1].toInt() and 0xff) shl 16) or
+                    ((padded[o + 2].toInt() and 0xff) shl 8) or
+                    (padded[o + 3].toInt() and 0xff)
         }
         for (j in 16..67) {
             val x = w[j - 16] xor w[j - 9] xor rol(w[j - 3], 15)
@@ -87,8 +91,14 @@ internal fun sm3(value: ByteArray): ByteArray {
         }
         for (j in 0..63) w1[j] = w[j] xor w[j + 4]
 
-        var a = v[0]; var b = v[1]; var c = v[2]; var d = v[3]
-        var e = v[4]; var f = v[5]; var g = v[6]; var h = v[7]
+        var a = v[0];
+        var b = v[1];
+        var c = v[2];
+        var d = v[3]
+        var e = v[4];
+        var f = v[5];
+        var g = v[6];
+        var h = v[7]
         for (j in 0..63) {
             val t = if (j < 16) 0x79cc4519 else 0x7a879d8a
             val a12 = rol(a, 12)

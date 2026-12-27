@@ -24,26 +24,30 @@ import java.util.zip.GZIPInputStream;
 
 /**
  * 基于 HttpURLConnection 的 HTTP 客户端（对应 Node 侧的 fetch / http.request）。
- *
+ * <p>
  * 为什么不用 java.net.http.HttpClient：
- *  JDK17+ 才有，而本项目要兼容 Windows 上随包的 JRE 17；
- *  且 HttpURLConnection 的重定向与超时行为更贴近原 Node 实现，迁移风险更低。
- *
+ * JDK17+ 才有，而本项目要兼容 Windows 上随包的 JRE 17；
+ * 且 HttpURLConnection 的重定向与超时行为更贴近原 Node 实现，迁移风险更低。
+ * <p>
  * 关键行为对齐：
- *  - 默认跟随重定向（同 fetch 的 redirect: 'follow'）
- *  - 默认不自动压缩（原 Node 侧显式 delete accept-encoding，交给对端决定）
- *  - 超时抛异常而非静默返回
+ * - 默认跟随重定向（同 fetch 的 redirect: 'follow'）
+ * - 默认不自动压缩（原 Node 侧显式 delete accept-encoding，交给对端决定）
+ * - 超时抛异常而非静默返回
  */
 public final class Http {
 
-    private Http() {}
+    private Http() {
+    }
 
     interface TransportFixture {
         Resp send(Req request) throws IOException;
     }
+
     static volatile TransportFixture transportForTest;
 
-    /** 响应结果。 */
+    /**
+     * 响应结果。
+     */
     public static final class Resp {
         public final int status;
         public final byte[] body;
@@ -55,7 +59,9 @@ public final class Http {
             this.headers = headers;
         }
 
-        public String text() { return new String(body, StandardCharsets.UTF_8); }
+        public String text() {
+            return new String(body, StandardCharsets.UTF_8);
+        }
 
         public String header(String name) {
             for (Map.Entry<String, List<String>> e : headers.entrySet()) {
@@ -66,10 +72,14 @@ public final class Http {
             return null;
         }
 
-        public boolean ok() { return status >= 200 && status < 300; }
+        public boolean ok() {
+            return status >= 200 && status < 300;
+        }
     }
 
-    /** 请求参数。 */
+    /**
+     * 请求参数。
+     */
     public static final class Req {
         public String method = "GET";
         public String url;
@@ -78,31 +88,55 @@ public final class Http {
         public int timeoutMs = 15000;
         public boolean followRedirect = true;
 
-        public Req(String url) { this.url = url; }
+        public Req(String url) {
+            this.url = url;
+        }
 
-        public Req method(String m) { this.method = m; return this; }
-        public Req header(String k, String v) { headers.put(k, v); return this; }
-        public Req body(byte[] b) { this.body = b; return this; }
-        public Req timeout(int ms) { this.timeoutMs = ms; return this; }
+        public Req method(String m) {
+            this.method = m;
+            return this;
+        }
+
+        public Req header(String k, String v) {
+            headers.put(k, v);
+            return this;
+        }
+
+        public Req body(byte[] b) {
+            this.body = b;
+            return this;
+        }
+
+        public Req timeout(int ms) {
+            this.timeoutMs = ms;
+            return this;
+        }
     }
 
-    /** 发起请求。 */
+    /**
+     * 发起请求。
+     */
     public static Resp send(Req req) throws IOException {
         return send(req, 0, false, Long.MAX_VALUE);
     }
 
-    /** Replay only an idempotent metadata GET, once, within both the request and episode budgets. */
+    /**
+     * Replay only an idempotent metadata GET, once, within both the request and episode budgets.
+     */
     public static Resp sendPlaybackMetadata(Req req, long episodeDeadline) throws IOException {
         long deadline = Math.min(episodeDeadline, System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(req.timeoutMs));
         try {
             return send(req, 0, true, deadline);
         } catch (SocketException disconnected) {
-            if (!"GET".equals(req.method) || req.body != null || System.nanoTime() >= deadline) throw disconnected;
+            if (!"GET".equals(req.method) || req.body != null || System.nanoTime() >= deadline)
+                throw disconnected;
             return send(req, 0, true, deadline);
         }
     }
 
-    /** Supplemental metadata reads share the episode budget and keep their single-attempt behavior. */
+    /**
+     * Supplemental metadata reads share the episode budget and keep their single-attempt behavior.
+     */
     public static Resp sendPlaybackMetadataOnce(Req req, long episodeDeadline) throws IOException {
         long deadline = Math.min(episodeDeadline, System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(req.timeoutMs));
         return send(req, 0, true, deadline);
@@ -121,8 +155,11 @@ public final class Http {
         TransportFixture fixture = transportForTest;
         if (fixture != null) return fixture.send(req);
         HttpURLConnection conn;
-        try { conn = open(req.url, req.followRedirect); }
-        catch (Exception ignored) { throw new IOException("网络请求地址无效"); }
+        try {
+            conn = open(req.url, req.followRedirect);
+        } catch (Exception ignored) {
+            throw new IOException("网络请求地址无效");
+        }
         try {
             conn.setRequestMethod(req.method);
             conn.setConnectTimeout(Math.min(timeout, 8000));
@@ -150,7 +187,8 @@ public final class Http {
                 return new Resp(status, new byte[0], conn.getHeaderFields());
             }
             if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
-                if (!req.followRedirect) return new Resp(status, new byte[0], conn.getHeaderFields());
+                if (!req.followRedirect)
+                    return new Resp(status, new byte[0], conn.getHeaderFields());
                 if (redirects >= 3 || !(req.method.equals("GET") || req.method.equals("HEAD")))
                     throw new IOException("不支持的服务重定向");
                 String location = conn.getHeaderField("Location");
@@ -166,7 +204,8 @@ public final class Http {
                 conn.disconnect();
                 return send(redirected, redirects + 1, playback, playbackDeadline);
             }
-            if (playback && status != 200) return new Resp(status, new byte[0], conn.getHeaderFields());
+            if (playback && status != 200)
+                return new Resp(status, new byte[0], conn.getHeaderFields());
             // 错误码也可能有响应体（上游风控时返回 JSON 错误）
             InputStream is = (status >= 400) ? conn.getErrorStream() : conn.getInputStream();
             byte[] data = readAll(is, deadline);
@@ -214,7 +253,8 @@ public final class Http {
             byte[] buf = new byte[16384];
             int n;
             while ((n = in.read(buf)) > 0) {
-                if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("请求已取消");
+                if (Thread.currentThread().isInterrupted())
+                    throw new InterruptedIOException("请求已取消");
                 if (System.nanoTime() > deadline) throw new SocketTimeoutException("网络请求超时");
                 if (bos.size() > 8 * 1024 * 1024 - n) throw new IOException("响应超过大小限制");
                 bos.write(buf, 0, n);
@@ -265,7 +305,9 @@ public final class Http {
         return out;
     }
 
-    /** 把多行文本按逗号切分成去空白列表；null/空返回 null。 */
+    /**
+     * 把多行文本按逗号切分成去空白列表；null/空返回 null。
+     */
     public static List<String> splitCsv(String v) {
         if (v == null || v.isEmpty()) return null;
         List<String> out = new ArrayList<>();

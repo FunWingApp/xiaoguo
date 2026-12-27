@@ -80,7 +80,12 @@ internal class WebViewTabEngine(private val context: Context) : UpstreamVideoTab
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    private fun evaluateLocal(view: WebView, code: String, closed: AtomicBoolean, finish: (String?) -> Unit) {
+    private fun evaluateLocal(
+        view: WebView,
+        code: String,
+        closed: AtomicBoolean,
+        finish: (String?) -> Unit
+    ) {
         with(view.settings) {
             blockNetworkLoads = true
             blockNetworkImage = true
@@ -100,7 +105,10 @@ internal class WebViewTabEngine(private val context: Context) : UpstreamVideoTab
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) =
                 WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(ByteArray(0)))
 
-            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            override fun onRenderProcessGone(
+                view: WebView,
+                detail: RenderProcessGoneDetail
+            ): Boolean {
                 finish(null)
                 return true
             }
@@ -117,7 +125,8 @@ internal class WebViewTabEngine(private val context: Context) : UpstreamVideoTab
         }
         view.addJavascriptInterface(Bytes(), "hgBytes")
         // An opaque origin activates the two bridge methods without loading a file or remote page.
-        val blank = """<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'">"""
+        val blank =
+            """<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'">"""
         view.loadDataWithBaseURL(null, blank, "text/html", "UTF-8", null)
     }
 
@@ -134,9 +143,14 @@ internal class WebViewTabEngine(private val context: Context) : UpstreamVideoTab
         @JavascriptInterface
         fun md5(data: String?): String {
             if (data == null || data.length > 87384) return ""
-            val bytes = try { Base64.getDecoder().decode(data) } catch (_: IllegalArgumentException) { return "" }
+            val bytes = try {
+                Base64.getDecoder().decode(data)
+            } catch (_: IllegalArgumentException) {
+                return ""
+            }
             if (bytes.size > 65536) return ""
-            return Base64.getEncoder().encodeToString(MessageDigest.getInstance("MD5").digest(bytes))
+            return Base64.getEncoder()
+                .encodeToString(MessageDigest.getInstance("MD5").digest(bytes))
         }
     }
 }

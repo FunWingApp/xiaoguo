@@ -7,14 +7,19 @@ import java.util.Base64;
 import javax.crypto.Cipher;
 import javax.crypto.spec.SecretKeySpec;
 
-/** 摘要与对称加密工具（对应 Node 的 crypto 模块用法）。 */
+/**
+ * 摘要与对称加密工具（对应 Node 的 crypto 模块用法）。
+ */
 public final class Crypto {
 
     private static final char[] HEX = "0123456789abcdef".toCharArray();
 
-    private Crypto() {}
+    private Crypto() {
+    }
 
-    /** 小写十六进制。 */
+    /**
+     * 小写十六进制。
+     */
     public static String hex(byte[] data) {
         char[] out = new char[data.length * 2];
         for (int i = 0; i < data.length; i++) {
@@ -25,7 +30,9 @@ public final class Crypto {
         return new String(out);
     }
 
-    /** 十六进制字符串解码，非法字符直接抛错。 */
+    /**
+     * 十六进制字符串解码，非法字符直接抛错。
+     */
     public static byte[] unhex(String s) {
         String t = s.trim();
         if (t.length() % 2 != 0) throw new IllegalArgumentException("十六进制长度必须为偶数");
@@ -39,7 +46,9 @@ public final class Crypto {
         return out;
     }
 
-    /** 大写十六进制（x-ss-stub 需要）。 */
+    /**
+     * 大写十六进制（x-ss-stub 需要）。
+     */
     public static String hexUpper(byte[] data) {
         return hex(data).toUpperCase();
     }
@@ -52,8 +61,12 @@ public final class Crypto {
         }
     }
 
-    /** MD5 大写十六进制，直接对应 Node 的 createHash('md5').update(d).digest('hex').toUpperCase()。 */
-    public static String md5HexUpper(byte[] data) { return hexUpper(md5(data)); }
+    /**
+     * MD5 大写十六进制，直接对应 Node 的 createHash('md5').update(d).digest('hex').toUpperCase()。
+     */
+    public static String md5HexUpper(byte[] data) {
+        return hexUpper(md5(data));
+    }
 
     public static String md5HexUpper(String s) {
         return md5HexUpper(s.getBytes(StandardCharsets.UTF_8));
@@ -66,9 +79,9 @@ public final class Crypto {
     /**
      * AES-128-CTR 加解密（同一函数，加解密对称）。
      *
-     * @param key    16 字节密钥
+     * @param key     16 字节密钥
      * @param counter 16 字节初始计数器
-     * @param data   待处理数据
+     * @param data    待处理数据
      */
     public static byte[] aes128Ctr(byte[] key, byte[] counter, byte[] data) {
         if (key.length != 16) throw new IllegalArgumentException("content key 长度非法");
