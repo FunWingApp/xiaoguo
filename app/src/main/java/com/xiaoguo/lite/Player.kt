@@ -35,7 +35,9 @@ import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -448,13 +450,6 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
                     if (!tv) IconPill(R.drawable.ic_back, t("Back", "返回")) {
                         if (fullscreen) fullscreen = false else onClose()
                     }
-                    IconPill(
-                        R.drawable.ic_list,
-                        t("Episodes", "选集"),
-                        Modifier.padding(start = if (tv) 0.dp else 8.dp)
-                    ) {
-                        sheet = Sheet.EPISODES
-                    }
                     if (wide) heading(Modifier
                         .weight(1f)
                         .padding(horizontal = 12.dp))
@@ -495,38 +490,11 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
                     .windowInsetsPadding(edges.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
                     .padding(marginX, marginY)
             ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "${clock(position)} / ${clock(duration)}",
-                        Modifier.weight(1f),
-                        color = Color.White,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Pill(qualityLabel(Store.quality), Modifier.padding(end = 8.dp)) {
-                        sheet = Sheet.QUALITY
-                    }
-                    // On TV this saves a trip out of the player to Settings.
-                    if (tv) Pill(
-                        if (Store.danmaku) t(
-                            "Comments: On",
-                            "滚动评论：开"
-                        ) else t("Comments: Off", "滚动评论：关")
-                    ) {
-                        Store.danmaku = !Store.danmaku
-                    }
-                    if (!tv) Pill(
-                        t("Comments", "评论"), Modifier.padding(end = 8.dp), selected = Store.danmaku
-                    ) { Store.danmaku = !Store.danmaku }
-                    if (!tv) IconPill(
-                        if (fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen,
-                        if (fullscreen) t(
-                            "Exit full screen",
-                            "退出全屏"
-                        ) else t("Rotate to full screen", "横屏全屏")
-                    ) {
-                        fullscreen = !fullscreen
-                    }
-                }
+                Text(
+                    "${clock(position)} / ${clock(duration)}",
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodyMedium
+                )
                 if (tv) LinearProgressIndicator(
                     progress = { if (duration > 0) position / duration.toFloat() else 0f },
                     modifier = Modifier
@@ -573,19 +541,52 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
                         tint = if (page < episodes.lastIndex) Color.White else Color.Gray
                     ) { go(page + 1) }
                 }
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 8.dp),
+                    horizontalArrangement = if (tv) Arrangement.Center else Arrangement.Start,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Pill(
+                        (if (tv) t("Episodes", "选集") else t("Ep", "选集")) + " ${page + 1}/${episodes.size}",
+                        (if (tv) Modifier else Modifier.weight(1f)).padding(end = 8.dp)
+                    ) { sheet = Sheet.EPISODES }
+                    Pill(qualityLabel(Store.quality), Modifier.padding(end = 8.dp)) {
+                        sheet = Sheet.QUALITY
+                    }
+                    // On TV this saves a trip out of the player to Settings.
+                    if (tv) Pill(
+                        if (Store.danmaku) t(
+                            "Comments: On",
+                            "滚动评论：开"
+                        ) else t("Comments: Off", "滚动评论：关")
+                    ) {
+                        Store.danmaku = !Store.danmaku
+                    }
+                    if (!tv) Pill(
+                        t("Comments", "评论"), Modifier.padding(end = 8.dp), selected = Store.danmaku
+                    ) { Store.danmaku = !Store.danmaku }
+                    if (!tv) IconPill(
+                        if (fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen,
+                        if (fullscreen) t(
+                            "Exit full screen",
+                            "退出全屏"
+                        ) else t("Rotate to full screen", "横屏全屏")
+                    ) {
+                        fullscreen = !fullscreen
+                    }
+                }
             }
         }
     }
 
-    sheet?.let { open ->
-        Dialog(onDismissRequest = { sheet = null }) {
-            Surface(
-                shape = MaterialTheme.shapes.large,
-                color = Panel,
-                modifier = Modifier.heightIn(max = 520.dp)
-            ) {
-                when (open) {
-                    Sheet.EPISODES -> LazyVerticalGrid(
+    val episodeGrid: @Composable () -> Unit = {
+        Column {
+            Text(
+                t("Episodes", "选集"),
+                Modifier.padding(start = 16.dp, top = 12.dp),
+                style = MaterialTheme.typography.titleLarge
+            )
+            LazyVerticalGrid(
                         GridCells.Adaptive(64.dp),
                         Modifier.padding(12.dp),
                         state = androidx.compose.foundation.lazy.grid.rememberLazyGridState(page),
@@ -605,6 +606,18 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
                             if (tv && index == page) LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
                         }
                     }
+        }
+    }
+    if (!tv && sheet == Sheet.EPISODES) PhoneSheet({ sheet = null }, episodeGrid)
+    else sheet?.let { open ->
+        Dialog(onDismissRequest = { sheet = null }) {
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = Panel,
+                modifier = Modifier.heightIn(max = 520.dp)
+            ) {
+                when (open) {
+                    Sheet.EPISODES -> episodeGrid()
 
                     Sheet.QUALITY -> Column(
                         Modifier.padding(16.dp),
@@ -638,6 +651,12 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
         }
     }
 }
+
+/** Slides up from the bottom, where the thumb already is. */
+@kotlin.OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PhoneSheet(onDismiss: () -> Unit, content: @Composable () -> Unit) =
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Panel) { content() }
 
 @Composable
 private fun SendList(watch: Watch, onDone: () -> Unit) {
