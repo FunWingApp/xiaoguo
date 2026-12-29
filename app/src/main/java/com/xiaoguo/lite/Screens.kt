@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** A paged list that survives switching tabs and opening the player. */
@@ -92,6 +93,8 @@ class Feed(private val load: suspend (Int) -> Listing, private val firstPage: In
 }
 
 class Browser {
+    /** The TV card that opened the player, so the remote can come back to it. */
+    var focusKey: String? = null
     var category by mutableStateOf(Category.ALL)
     private val popular =
         Category.entries.associateWith { category -> Feed({ Catalog.popular(category, it) }, 1) }
@@ -242,6 +245,8 @@ private fun LazyGridScope.posters(shows: List<Show>, play: (Watch) -> Unit) =
 @Composable
 private fun Search(browser: Browser, play: (Watch) -> Unit) {
     val focus = LocalFocusManager.current
+    val field = remember { FocusRequester() }
+    LaunchedEffect(Unit) { if (browser.results == null) runCatching { field.requestFocus() } }
     LaunchedEffect(Unit) { Catalog.warmUp() }
     Column {
         OutlinedTextField(
@@ -255,6 +260,7 @@ private fun Search(browser: Browser, play: (Watch) -> Unit) {
             },
             shape = RoundedCornerShape(28.dp),
             modifier = Modifier
+                .focusRequester(field)
                 .fillMaxWidth()
                 .padding(horizontal = PhoneMargin, vertical = 12.dp),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -275,7 +281,15 @@ private fun Search(browser: Browser, play: (Watch) -> Unit) {
 fun TvApp(browser: Browser, play: (Watch) -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val menu = remember { FocusRequester() }
-    LaunchedEffect(tab) { runCatching { menu.requestFocus() } }
+    LaunchedEffect(tab) {
+        // Coming back from the player: give the card a moment to claim focus first.
+        if (browser.focusKey != null) {
+            delay(400)
+            if (browser.focusKey == null) return@LaunchedEffect
+            browser.focusKey = null
+        }
+        runCatching { menu.requestFocus() }
+    }
     BackHandler(enabled = tab != 0) { tab = 0 }
     Column(Modifier
         .fillMaxSize()
@@ -306,23 +320,14 @@ fun TvApp(browser: Browser, play: (Watch) -> Unit) {
                                 items(
                                     Store.history.take(10),
                                     key = { it.show.id }) {
-                                    ShowCard(
-                                        it.show,
-                                        episodeNote(it)
-                                    ) { play(it) }
+                                    TvCard(browser, "h" + it.show.id, it.show, episodeNote(it)) { play(it) }
                                 }
                             }
                         }
                     }
                     wide { Column { Heading(t("Popular", "热播")); Categories(browser, 8.dp) } }
                     items(feed.shows, key = { it.id }) { show ->
-                        ShowCard(show) {
-                            play(
-                                Store.resume(
-                                    show
-                                )
-                            )
-                        }
+                        TvCard(browser, show.id, show) { play(Store.resume(show)) }
                     }
                     wide { FeedFooter(feed, t("Nothing here yet", "暂无内容")) }
                 }
@@ -340,18 +345,24 @@ fun TvApp(browser: Browser, play: (Watch) -> Unit) {
                     )
                 }
                 items(Store.followed, key = { it.id }) { show ->
-                    ShowCard(show) {
-                        play(
-                            Store.resume(
-                                show
-                            )
-                        )
-                    }
+                    TvCard(browser, show.id, show) { play(Store.resume(show)) }
                 }
             }
 
             else -> Settings(Modifier.padding(vertical = 8.dp))
         }
+    }
+}
+
+@Composable
+private fun TvCard(
+    browser: Browser, key: String, show: Show, note: String = "", onClick: () -> Unit
+) {
+    val focus = remember { FocusRequester() }
+    ShowCard(show, note, Modifier.focusRequester(focus)) { browser.focusKey = key; onClick() }
+    if (browser.focusKey == key) LaunchedEffect(Unit) {
+        delay(50)
+        if (runCatching { focus.requestFocus() }.isSuccess) browser.focusKey = null
     }
 }
 
@@ -371,7 +382,7 @@ private fun TvSearch(browser: Browser, play: (Watch) -> Unit) {
         if (feed != null) {
             items(
                 feed.shows,
-                key = { it.id }) { show -> ShowCard(show) { play(Store.resume(show)) } }
+                key = { it.id }) { show -> TvCard(browser, show.id, show) { play(Store.resume(show)) } }
             wide { FeedFooter(feed, t("No results", "没有找到")) }
         }
     }
