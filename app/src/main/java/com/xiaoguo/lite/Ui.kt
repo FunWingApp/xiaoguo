@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.xiaoguo.lite
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -47,7 +50,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 
 val Ink = Color(0xFF0E1513)
-val Panel = Color(0xFF1A2421)
+val Panel = Color(0xFF17211E)
 val Tangerine = Color(0xFFFF9F1C)
 
 /** One height for every button, and one distance from the screen edges per device. */
@@ -69,6 +72,7 @@ fun steadyInsets(): WindowInsets =
 fun LiteTheme(content: @Composable () -> Unit) = MaterialTheme(
     colorScheme = darkColorScheme(
         primary = Tangerine, onPrimary = Ink, secondaryContainer = Color(0xFF4A3614),
+        onSecondaryContainer = Tangerine, onSurfaceVariant = Color(0xFF9DACA6),
         background = Ink, surface = Panel, surfaceContainer = Panel, surfaceContainerHigh = Panel
     ),
 ) { Surface(Modifier.fillMaxSize(), color = Ink, content = content) }
@@ -77,8 +81,11 @@ fun LiteTheme(content: @Composable () -> Unit) = MaterialTheme(
 @Composable
 fun Modifier.focusClick(onClick: () -> Unit): Modifier {
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(14.dp)
+    // The focused item grows a little, so it is easy to find from across the room.
+    val scale by animateFloatAsState(if (focused) 1.06f else 1f, label = "focus")
     return onFocusChanged { focused = it.isFocused }
+        .graphicsLayer { scaleX = scale; scaleY = scale }
         .border(3.dp, if (focused) Color.White else Color.Transparent, shape)
         .clip(shape)
         .clickable(onClick = onClick)
@@ -153,37 +160,7 @@ fun SwitchRow(label: String, checked: Boolean, onToggle: () -> Unit) {
     }
 }
 
-/** Phone row. The title wraps as far as it needs to and is never cut. */
-@Composable
-fun ShowRow(show: Show, note: String = "", onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .focusClick(onClick)
-            .padding(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Cover(show, Modifier.width(72.dp))
-        Column(Modifier
-            .weight(1f)
-            .padding(start = 12.dp)) {
-            Text(show.title, style = MaterialTheme.typography.titleMedium)
-            val sub = note.ifEmpty {
-                if (show.count > 0) t(
-                    "${show.count} episodes",
-                    "全 ${show.count} 集"
-                ) else ""
-            }
-            if (sub.isNotEmpty()) Text(
-                sub,
-                color = Color.Gray,
-                style = MaterialTheme.typography.bodyMedium
-            )
-        }
-    }
-}
-
-/** TV card: poster with the whole title underneath. */
+/** Poster card for phone and TV: poster with the whole title underneath. */
 @Composable
 fun ShowCard(show: Show, note: String = "", modifier: Modifier = Modifier, onClick: () -> Unit) {
     Column(modifier
@@ -201,13 +178,20 @@ fun ShowCard(show: Show, note: String = "", modifier: Modifier = Modifier, onCli
 }
 
 @Composable
-private fun Cover(show: Show, modifier: Modifier) = AsyncImage(
-    model = show.cover, contentDescription = null, contentScale = ContentScale.Crop,
-    modifier = modifier
-        .aspectRatio(0.72f)
-        .clip(RoundedCornerShape(8.dp))
-        .background(Panel),
-)
+private fun Cover(show: Show, modifier: Modifier) = Box(
+    modifier.aspectRatio(0.72f).clip(RoundedCornerShape(12.dp)).background(Panel)
+) {
+    AsyncImage(
+        model = show.cover, contentDescription = null, contentScale = ContentScale.Crop,
+        modifier = Modifier.fillMaxSize()
+    )
+    if (show.count > 0) Text(
+        t("${show.count} ep", "${show.count} 集"),
+        Modifier.align(Alignment.BottomEnd).padding(6.dp)
+            .background(Color(0xB3000000), RoundedCornerShape(6.dp)).padding(6.dp, 2.dp),
+        color = Color.White, style = MaterialTheme.typography.labelSmall
+    )
+}
 
 @Composable
 fun Message(text: String, retry: (() -> Unit)? = null) {

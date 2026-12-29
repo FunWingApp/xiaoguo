@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.xiaoguo.lite
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.IconButton
+
+import androidx.compose.foundation.layout.width
+
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -64,6 +69,9 @@ class Feed(private val load: suspend (Int) -> Listing, private val firstPage: In
     var loading by mutableStateOf(false)
     var failed by mutableStateOf(false)
 
+    /** False until the first page has arrived. */
+    val started get() = next != firstPage
+
     suspend fun more() {
         val page = next ?: return
         if (loading) return
@@ -100,8 +108,10 @@ class Browser {
 @Composable
 private fun FeedFooter(feed: Feed, empty: String) {
     val scope = rememberCoroutineScope()
+    // Scrolling to the end loads the next page; no button to press.
+    LaunchedEffect(feed, feed.next) { if (feed.started && !feed.failed) feed.more() }
     when {
-        feed.loading -> Box(
+        feed.loading || (!feed.started && !feed.failed) -> Box(
             Modifier
                 .fillMaxWidth()
                 .padding(20.dp),
@@ -116,11 +126,6 @@ private fun FeedFooter(feed: Feed, empty: String) {
         ) { scope.launch { feed.more() } }
 
         feed.shows.isEmpty() -> Message(empty)
-        feed.next != null -> Box(Modifier
-            .fillMaxWidth()
-            .padding(12.dp), Alignment.Center) {
-            Pill(t("Load more", "加载更多")) { scope.launch { feed.more() } }
-        }
     }
 }
 
@@ -142,8 +147,6 @@ private fun Categories(browser: Browser, inset: Dp) {
 @Composable
 private fun LoadFirst(feed: Feed) = LaunchedEffect(feed) { if (feed.shows.isEmpty()) feed.more() }
 
-private val ListInset = PaddingValues(horizontal = PhoneMargin - 8.dp)
-
 /** Shows the first batch as soon as it arrives, then tops up a short list once. */
 @Composable
 private fun LoadSearch(feed: Feed) = LaunchedEffect(feed) {
@@ -160,6 +163,7 @@ fun PhoneApp(browser: Browser, play: (Watch) -> Unit) {
         R.drawable.ic_library to t("Library", "追剧"),
         R.drawable.ic_settings to t("Settings", "设置")
     )
+    BackHandler(enabled = tab != 0) { tab = 0 }
     Scaffold(bottomBar = {
         NavigationBar {
             tabs.forEachIndexed { index, (icon, label) ->
@@ -177,57 +181,44 @@ fun PhoneApp(browser: Browser, play: (Watch) -> Unit) {
             }
         }
     }) { padding ->
-        Box(Modifier
-            .padding(padding)
-            .fillMaxSize()) {
+        Box(Modifier.padding(padding).fillMaxSize()) {
             when (tab) {
                 0 -> Column {
                     Categories(browser, PhoneMargin)
                     val feed = browser.feed
                     LoadFirst(feed)
                     key(browser.category) {
-                        LazyColumn(contentPadding = ListInset) {
-                            items(
-                                feed.shows,
-                                key = { it.id }) { show -> ShowRow(show) { play(Store.resume(show)) } }
-                            item { FeedFooter(feed, t("Nothing here yet", "暂无内容")) }
+                        PosterGrid {
+                            if (Store.history.isNotEmpty()) wide {
+                                Column {
+                                    Heading(t("Continue watching", "继续观看"))
+                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        items(Store.history.take(10), key = { it.show.id }) {
+                                            ShowCard(it.show, episodeNote(it), Modifier.width(120.dp)) { play(it) }
+                                        }
+                                    }
+                                    Heading(t("Popular", "热播"))
+                                }
+                            }
+                            posters(feed.shows, play)
+                            wide { FeedFooter(feed, t("Nothing here yet", "暂无内容")) }
                         }
                     }
                 }
 
                 1 -> Search(browser, play)
-                2 -> LazyColumn(contentPadding = ListInset) {
-                    if (Store.history.isNotEmpty()) item {
-                        Heading(
-                            t(
-                                "Continue watching",
-                                "继续观看"
-                            )
-                        )
-                    }
-                    items(Store.history.take(10), key = { "h" + it.show.id }) {
-                        ShowRow(
-                            it.show,
-                            episodeNote(it)
-                        ) { play(it) }
-                    }
-                    item { Heading(t("Followed", "我的追剧")) }
-                    if (Store.followed.isEmpty()) item {
-                        Message(
-                            t(
-                                "Tap Follow in the player to keep a show here",
-                                "在播放页点“追剧”即可收藏"
-                            )
-                        )
-                    }
-                    items(Store.followed, key = { "f" + it.id }) {
-                        ShowRow(it) {
-                            play(
-                                Store.resume(
-                                    it
-                                )
-                            )
+                2 -> PosterGrid {
+                    wide { Heading(t("Followed", "我的追剧")) }
+                    if (Store.followed.isEmpty()) wide {
+                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Message(t("Tap the star in the player to keep a show here", "在播放页点星标即可收藏"))
+                            Pill(t("Browse popular", "看看热播"), selected = true) { tab = 0 }
                         }
+                    }
+                    posters(Store.followed, play)
+                    if (Store.history.isNotEmpty()) wide { Heading(t("Recently watched", "最近观看")) }
+                    items(Store.history.take(30), key = { "h" + it.show.id }) {
+                        ShowCard(it.show, episodeNote(it), Modifier.fillMaxWidth()) { play(it) }
                     }
                 }
 
@@ -236,6 +227,17 @@ fun PhoneApp(browser: Browser, play: (Watch) -> Unit) {
         }
     }
 }
+
+@Composable
+private fun PosterGrid(content: LazyGridScope.() -> Unit) = LazyVerticalGrid(
+    GridCells.Adaptive(104.dp), Modifier.fillMaxSize(),
+    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp), content = content
+)
+
+private fun LazyGridScope.posters(shows: List<Show>, play: (Watch) -> Unit) =
+    items(shows, key = { it.id }) { show ->
+        ShowCard(show, modifier = Modifier.fillMaxWidth()) { play(Store.resume(show)) }
+    }
 
 @Composable
 private fun Search(browser: Browser, play: (Watch) -> Unit) {
@@ -247,6 +249,11 @@ private fun Search(browser: Browser, play: (Watch) -> Unit) {
             onValueChange = { browser.query = it },
             singleLine = true,
             label = { Text(t("Show name", "剧名")) },
+            leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
+            trailingIcon = if (browser.query.isEmpty()) null else {
+                { IconButton(onClick = { browser.query = ""; browser.results = null }) { Text("✕") } }
+            },
+            shape = RoundedCornerShape(28.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = PhoneMargin, vertical = 12.dp),
@@ -255,11 +262,9 @@ private fun Search(browser: Browser, play: (Watch) -> Unit) {
         )
         browser.results?.let { feed ->
             LoadSearch(feed)
-            LazyColumn(contentPadding = ListInset) {
-                items(
-                    feed.shows,
-                    key = { it.id }) { show -> ShowRow(show) { play(Store.resume(show)) } }
-                item { FeedFooter(feed, t("No results", "没有找到")) }
+            PosterGrid {
+                posters(feed.shows, play)
+                wide { FeedFooter(feed, t("No results", "没有找到")) }
             }
         }
     }
@@ -270,7 +275,7 @@ private fun Search(browser: Browser, play: (Watch) -> Unit) {
 fun TvApp(browser: Browser, play: (Watch) -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val menu = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { menu.requestFocus() } }
+    LaunchedEffect(tab) { runCatching { menu.requestFocus() } }
     BackHandler(enabled = tab != 0) { tab = 0 }
     Column(Modifier
         .fillMaxSize()
@@ -410,7 +415,10 @@ private fun SearchDialog(browser: Browser, onDone: () -> Unit) {
 
 @Composable
 private fun TvGrid(content: LazyGridScope.() -> Unit) =
-    LazyVerticalGrid(GridCells.Adaptive(150.dp), Modifier.fillMaxSize(), content = content)
+    LazyVerticalGrid(
+        GridCells.Adaptive(150.dp), Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(8.dp), content = content
+    )
 
 private fun LazyGridScope.wide(content: @Composable () -> Unit) =
     item(span = { GridItemSpan(maxLineSpan) }) { content() }

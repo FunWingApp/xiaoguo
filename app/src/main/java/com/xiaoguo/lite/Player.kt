@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.xiaoguo.lite
 
+import androidx.compose.ui.graphics.Brush
+
 import android.app.Activity
 import android.content.pm.ActivityInfo
 import android.os.SystemClock
@@ -188,7 +190,15 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
         if (player.isPlaying) player.pause() else player.play()
     }
 
-    fun seekBy(ms: Long) = player.seekTo((player.currentPosition + ms).coerceAtLeast(0))
+    // A short "+5 s" note, so a seek is visible even with the controls hidden.
+    var seekNote by remember { mutableStateOf("") }
+    var seeks by remember { mutableIntStateOf(0) }
+    fun seekBy(ms: Long) {
+        player.seekTo((player.currentPosition + ms).coerceAtLeast(0))
+        seekNote = if (ms < 0) "−5 s" else "+5 s"
+        seeks++
+    }
+    LaunchedEffect(seeks) { delay(700); seekNote = "" }
 
     val currentPage by rememberUpdatedState(page)
     DisposableEffect(player) {
@@ -366,7 +376,17 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
             Box(
                 Modifier
                     .fillMaxSize()
-                    .pointerInput(Unit) { detectTapGestures { controls = !controls } },
+                    .pointerInput(Unit) { detectTapGestures(
+                            // Double tap: left third back, right third forward, middle pause.
+                            onDoubleTap = {
+                                when {
+                                    it.x < size.width / 3 -> seekBy(-5_000)
+                                    it.x > size.width * 2 / 3 -> seekBy(5_000)
+                                    else -> toggle()
+                                }
+                            },
+                            onTap = { controls = !controls })
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 if (index == loaded) AndroidView(
@@ -388,6 +408,12 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
             DanmakuLayer(player, show.id, episodes[loaded].id, Modifier.fillMaxSize())
         }
         if (buffering && error == null) CircularProgressIndicator(Modifier.align(Alignment.Center))
+        if (seekNote.isNotEmpty()) Text(
+            seekNote,
+            Modifier.align(Alignment.Center).background(Color(0xB3000000), MaterialTheme.shapes.large)
+                .padding(20.dp, 12.dp),
+            color = Color.White, style = MaterialTheme.typography.titleLarge
+        )
         error?.let { Box(Modifier.align(Alignment.Center)) { Message(it) { attempt++ } } }
 
         if (controls) {
@@ -414,7 +440,7 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
                 Modifier
                     .align(Alignment.TopStart)
                     .fillMaxWidth()
-                    .background(Color(0x99000000))
+                    .background(Brush.verticalGradient(listOf(Color(0xD9000000), Color.Transparent)))
                     .windowInsetsPadding(edges.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
                     .padding(marginX, marginY)
             ) {
@@ -465,7 +491,7 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
                 Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
-                    .background(Color(0x99000000))
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6000000))))
                     .windowInsetsPadding(edges.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
                     .padding(marginX, marginY)
             ) {
@@ -488,7 +514,10 @@ private fun Playing(start: Watch, episodes: List<Episode>, tv: Boolean, onClose:
                     ) {
                         Store.danmaku = !Store.danmaku
                     }
-                    else IconPill(
+                    if (!tv) Pill(
+                        t("Comments", "评论"), Modifier.padding(end = 8.dp), selected = Store.danmaku
+                    ) { Store.danmaku = !Store.danmaku }
+                    if (!tv) IconPill(
                         if (fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen,
                         if (fullscreen) t(
                             "Exit full screen",
